@@ -6,7 +6,8 @@ import { crearPartida } from "@/lib/acciones";
 import { guardarNombre, guardarSlot, leerNombre } from "@/lib/local";
 import { supabaseConfigurado } from "@/lib/supabase";
 import { CATEGORIAS } from "@/lib/config";
-import { Ficha, FichasFondo } from "@/components/Marca";
+import { Ficha } from "@/components/Marca";
+import { FichasFondo } from "@/components/FichasFondo";
 
 const TITULO = [
   { letra: "B", tono: "primario", giro: "-6deg" },
@@ -60,7 +61,7 @@ export default function Inicio() {
     <div className="relative isolate flex flex-1 flex-col overflow-hidden">
       <FichasFondo />
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-x-16 lg:gap-y-8">
+      <main className="pointer-events-none mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-8 [&>*]:pointer-events-auto px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-x-16 lg:gap-y-8">
         {/* Presentación */}
         <section className="text-center lg:self-end lg:text-left">
           <h1 className="sr-only">¡Basta!</h1>

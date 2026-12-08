@@ -129,32 +129,3 @@ export function Confeti({ piezas = 36 }: { piezas?: number }) {
     </div>
   );
 }
-
-// Letras que flotan de fondo (solo decoración).
-const FONDO = [
-  { letra: "P", tono: "cielo", clase: "top-[6%] left-[2%] hidden md:grid", giro: "-12deg", retraso: "0s" },
-  { letra: "B", tono: "blanco", clase: "top-[8%] right-[6%] hidden md:grid", giro: "14deg", retraso: "0.6s" },
-  { letra: "L", tono: "blanco", clase: "top-[58%] left-[2%] hidden md:grid", giro: "10deg", retraso: "1.2s" },
-  { letra: "A", tono: "cielo", clase: "bottom-[10%] right-[4%] hidden md:grid", giro: "-8deg", retraso: "1.8s" },
-  { letra: "H", tono: "cielo", clase: "top-[36%] right-[2%] hidden lg:grid", giro: "8deg", retraso: "0.9s" },
-  { letra: "M", tono: "blanco", clase: "bottom-[2%] left-[44%] hidden lg:grid", giro: "6deg", retraso: "2.4s" },
-  { letra: "C", tono: "blanco", clase: "bottom-[3%] left-[5%] hidden lg:grid", giro: "-6deg", retraso: "1.5s" },
-] as const;
-
-/** Fichas decorativas flotando. El contenedor padre debe ser `relative isolate overflow-hidden`. */
-export function FichasFondo() {
-  return (
-    <>
-      {FONDO.map((f, i) => (
-        <Ficha
-          key={i}
-          letra={f.letra}
-          tamano="md"
-          tono={f.tono}
-          className={`pointer-events-none absolute -z-10 animate-flotar opacity-60 ${f.clase}`}
-          style={{ "--giro": f.giro, animationDelay: f.retraso } as CSSProperties}
-        />
-      ))}
-    </>
-  );
-}

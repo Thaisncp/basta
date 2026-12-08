@@ -37,10 +37,10 @@ export default function Final({
   ];
 
   return (
-    <section className="grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
+    <section className="pointer-events-none grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
       {gane && <Confeti />}
 
-      <div className="space-y-5">
+      <div className="pointer-events-auto space-y-5">
         {/* Resultado */}
         <div className="relative animate-aparecer overflow-hidden rounded-4xl bg-primario p-6 text-center text-white shadow-[0_8px_0_var(--color-primario-oscuro)] sm:p-8 lg:py-12">
           <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-acento/50" />
@@ -71,7 +71,7 @@ export default function Final({
         </div>
       </div>
 
-      <div className="animate-subir space-y-4 [animation-delay:.2s]">
+      <div className="pointer-events-auto animate-subir space-y-4 [animation-delay:.2s]">
         <h2 className="etiqueta px-1">Marcador por ronda</h2>
         <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} nombres={nombres} miSlot={miSlot} />
 

@@ -10,7 +10,8 @@ import Espera from "./Espera";
 import Tablero from "./Tablero";
 import Revision from "./Revision";
 import Final from "./Final";
-import { Avatar, Cargando, Ficha, FichasFondo, Logo } from "./Marca";
+import { Avatar, Cargando, Ficha, Logo } from "./Marca";
+import { FichasFondo } from "./FichasFondo";
 import Reglas from "./Reglas";
 import Dialogo from "./Dialogo";
 import { AnuncioBasta, Aviso } from "./Avisos";
@@ -272,8 +273,8 @@ export default function Sala({ codigo }: { codigo: string }) {
       {entrada ? (
         <div className="relative isolate flex flex-1 flex-col overflow-hidden">
           <FichasFondo />
-          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
-            <div className="grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
+          <main className="pointer-events-none mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
+            <div className="grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8 [&>*]:pointer-events-auto">
               {contenido}
               <Reglas />
             </div>
@@ -282,7 +283,7 @@ export default function Sala({ codigo }: { codigo: string }) {
       ) : partida.estado === "finalizada" ? (
         <div className="relative isolate flex flex-1 flex-col overflow-hidden">
           <FichasFondo />
-          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
+          <main className="pointer-events-none mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
             {contenido}
           </main>
         </div>
