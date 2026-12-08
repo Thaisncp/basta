@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CATEGORIAS, EXIGIR_TODO_LLENO, LETRAS, MAX_CARACTERES } from "@/lib/config";
 import { buscarRespuesta, detalleRonda, empiezaCon, historial, type DetalleCategoria } from "@/lib/puntaje";
 import type { Partida, Respuesta, Slot } from "@/lib/tipos";
-import { Ficha } from "./Marca";
+import { Avatar, Ficha } from "./Marca";
 import Historial from "./Historial";
 import Puntos from "./Puntos";
 import { TablaPuntaje } from "./Reglas";
@@ -88,65 +88,76 @@ export default function Tablero({
   );
 
   return (
-    <section className="grid items-start gap-5 pb-32 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:pb-0">
-      <div className="space-y-5 lg:space-y-6">
-      {/* Marcador de la ronda */}
-      <div className="tarjeta animate-subir p-4! sm:p-5!">
-        <div className="flex items-center gap-4 sm:gap-6">
-          <div aria-label={`Letra ${letra}`} role="img">
-            <SorteoLetra letra={letra} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="etiqueta">Ronda {partida.ronda}</p>
-            <p className="titulo text-2xl sm:text-3xl">
-              ¡Todo con la <span className="text-primario">{letra}</span>!
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
-              <span className="text-primario">Tú {totales[miSlot]}</span>
-              <span className="text-tinta-suave/50">•</span>
-              <span className="text-acento-oscuro">{nombreRival} {totales[rivalSlot]}</span>
+    <section className="grid gap-5 pb-32 lg:min-h-[calc(100dvh-8.5rem)] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 lg:pb-0">
+      <div className="flex flex-col gap-5 lg:gap-6">
+        {/* Marcador de la ronda */}
+        <div className="tarjeta animate-subir p-4! sm:p-5!">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <div aria-label={`Letra ${letra}`} role="img">
+              <SorteoLetra letra={letra} />
             </div>
+            <div className="min-w-0 flex-1">
+              <p className="etiqueta">Ronda {partida.ronda}</p>
+              <p className="titulo text-2xl sm:text-3xl lg:text-4xl">
+                ¡Todo con la <span className="text-primario">{letra}</span>!
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
+                <span className="text-primario">Tú {totales[miSlot]}</span>
+                <span className="text-tinta-suave/50">•</span>
+                <span className="text-acento-oscuro">{nombreRival} {totales[rivalSlot]}</span>
+              </div>
+            </div>
+            <div className="hidden lg:block">{botonParar}</div>
           </div>
-          <div className="hidden lg:block">{botonParar}</div>
+
+          <div className="mt-4 grid gap-2 border-t-2 border-borde pt-4 sm:grid-cols-2 sm:gap-6 lg:hidden">
+            <Progreso etiqueta="Tú" valor={llenas} total={total} tono="primario" />
+            <Progreso etiqueta={nombreRival} valor={llenasRival} total={total} tono="acento" />
+          </div>
+
+          {llenasRival === total && (
+            <p className="mt-3 animate-aparecer rounded-2xl bg-acento-suave px-3 py-2 text-center text-sm font-extrabold text-acento-oscuro">
+              ⚡ ¡{nombreRival} ya llenó todo! Apúrate
+            </p>
+          )}
         </div>
 
-        <div className="mt-4 grid gap-2 border-t-2 border-borde pt-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-1 lg:gap-2 xl:grid-cols-2 xl:gap-6">
-          <Progreso etiqueta="Tú" valor={llenas} total={total} tono="primario" />
-          <Progreso etiqueta={nombreRival} valor={llenasRival} total={total} tono="acento" />
-        </div>
-
-        {llenasRival === total && (
-          <p className="mt-3 animate-aparecer rounded-2xl bg-acento-suave px-3 py-2 text-center text-sm font-extrabold text-acento-oscuro">
-            ⚡ ¡{nombreRival} ya llenó todo! Apúrate
-          </p>
-        )}
-      </div>
-
-      {/* Casillas de la ronda actual */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:gap-4">
-        {CATEGORIAS.map(({ id, nombre, icono }, i) => {
-          const v = valores[id] ?? "";
-          const bien = empiezaCon(v, letra);
-          const mal = v.trim() !== "" && !bien;
-          const ultimo = i === CATEGORIAS.length - 1;
-          return (
-            <label
-              key={id}
-              style={{ animationDelay: `${0.04 * i}s` }}
-              className={`flex animate-subir items-center gap-3 rounded-3xl border-2 bg-white p-3 transition ${
-                mal
-                  ? "border-alto/60 shadow-[0_4px_0_rgb(224_80_90/0.35)]"
-                  : bien
-                    ? "border-acento bg-acento-suave shadow-[0_4px_0_var(--color-acento)]"
-                    : "border-borde-fuerte shadow-[0_4px_0_var(--color-borde-fuerte)] focus-within:border-primario focus-within:shadow-[0_4px_0_var(--color-primario)]"
-              }`}
-            >
-              <span aria-hidden className={`grid size-12 shrink-0 place-items-center rounded-2xl text-2xl ${bien ? "bg-white" : "bg-cielo-suave"}`}>
-                {icono}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className={`block truncate etiqueta ${mal ? "text-alto!" : bien ? "text-acento-oscuro!" : ""}`}>
+        {/* Casillas de la ronda actual: en escritorio llenan el alto de la pantalla */}
+        <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:auto-rows-fr lg:gap-4">
+          {CATEGORIAS.map(({ id, nombre, icono }, i) => {
+            const v = valores[id] ?? "";
+            const bien = empiezaCon(v, letra);
+            const mal = v.trim() !== "" && !bien;
+            const ultimo = i === CATEGORIAS.length - 1;
+            return (
+              <label
+                key={id}
+                style={{ animationDelay: `${0.04 * i}s` }}
+                className={`grid animate-subir cursor-text grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-3xl border-2 p-3 transition lg:grid-rows-[auto_1fr] lg:gap-y-3 lg:p-5 ${
+                  mal
+                    ? "border-alto/60 bg-white shadow-[0_4px_0_rgb(224_80_90/0.35)]"
+                    : bien
+                      ? "border-acento bg-acento-suave shadow-[0_4px_0_var(--color-acento)]"
+                      : "border-borde-fuerte bg-white shadow-[0_4px_0_var(--color-borde-fuerte)] focus-within:border-primario focus-within:shadow-[0_4px_0_var(--color-primario)]"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`row-span-2 grid size-12 shrink-0 place-items-center rounded-2xl text-2xl lg:row-span-1 lg:size-14 lg:text-3xl ${bien ? "bg-white" : "bg-cielo-suave"}`}
+                >
+                  {icono}
+                </span>
+                <span className={`col-start-2 row-start-1 block truncate etiqueta lg:text-sm ${mal ? "text-alto!" : bien ? "text-acento-oscuro!" : ""}`}>
                   {mal ? `No empieza con ${letra}` : nombre}
+                </span>
+                <span className="col-start-3 row-span-2 row-start-1 lg:row-span-1">
+                  {bien ? (
+                    <span aria-hidden className="grid size-8 animate-aparecer place-items-center rounded-full bg-acento text-sm font-black text-white">✓</span>
+                  ) : mal ? (
+                    <span aria-hidden className="grid size-8 animate-aparecer place-items-center rounded-full bg-alto text-sm font-black text-white">!</span>
+                  ) : (
+                    <span aria-hidden className="hidden font-display text-sm font-semibold text-tinta-suave/40 lg:inline">{i + 1}/{total}</span>
+                  )}
                 </span>
                 <input
                   ref={(el) => { campos.current[i] = el; }}
@@ -169,46 +180,41 @@ export default function Tablero({
                   autoComplete="off"
                   spellCheck={false}
                   aria-invalid={mal}
-                  className={`w-full bg-transparent font-display text-xl font-medium outline-none placeholder:text-tinta-suave/35 ${
-                    mal ? "text-alto" : "text-tinta"
+                  className={`col-start-2 row-start-2 w-full min-w-0 bg-transparent font-display text-xl font-medium outline-none placeholder:text-tinta-suave/30 lg:col-span-3 lg:col-start-1 lg:self-end lg:border-b-2 lg:border-dashed lg:pb-1 lg:text-3xl ${
+                    mal ? "text-alto lg:border-alto/30" : bien ? "text-tinta lg:border-transparent" : "text-tinta lg:border-borde-fuerte"
                   }`}
                 />
-              </span>
-              {bien && (
-                <span aria-hidden className="grid size-7 shrink-0 animate-aparecer place-items-center rounded-full bg-acento text-sm font-black text-white">
-                  ✓
-                </span>
-              )}
-              {mal && (
-                <span aria-hidden className="grid size-7 shrink-0 animate-aparecer place-items-center rounded-full bg-alto text-sm font-black text-white">
-                  !
-                </span>
-              )}
-            </label>
-          );
-        })}
+              </label>
+            );
+          })}
 
-        {/* Ayuda: ocupa el hueco que deja la última fila */}
-        <div
-          className={`flex items-center gap-3 rounded-3xl border-2 border-dashed px-4 py-3 text-sm font-semibold ${
-            puedeParar ? "border-acento bg-acento-suave/50 text-acento-oscuro" : "border-borde-fuerte text-tinta-suave"
-          }`}
-        >
-          <span aria-hidden className="text-3xl">{puedeParar ? "🎉" : "💡"}</span>
-          <p>
-            {puedeParar ? (
-              <><b className="font-extrabold">¡Listo!</b> Grita ¡Basta! antes que {nombreRival}.</>
-            ) : (
-              <>Llena las {total} con la <b className="font-extrabold text-primario">{letra}</b> para poder gritar ¡Basta!</>
-            )}
-          </p>
+          {/* Ayuda: ocupa el hueco que deja la última fila */}
+          <div
+            className={`flex items-center gap-3 rounded-3xl border-2 border-dashed px-4 py-3 text-sm font-semibold lg:flex-col lg:justify-center lg:text-center lg:text-base ${
+              puedeParar ? "border-acento bg-acento-suave/50 text-acento-oscuro" : "border-borde-fuerte bg-white/60 text-tinta-suave"
+            }`}
+          >
+            <span aria-hidden className="text-3xl lg:text-5xl">{puedeParar ? "🎉" : "💡"}</span>
+            <p>
+              {puedeParar ? (
+                <><b className="font-extrabold">¡Listo!</b> Grita ¡Basta! antes que {nombreRival}.</>
+              ) : (
+                <>Llena las {total} con la <b className="font-extrabold text-primario">{letra}</b> para poder gritar ¡Basta!</>
+              )}
+            </p>
+          </div>
         </div>
       </div>
 
-      </div>
-
-      {/* Columna lateral: marcador y rondas anteriores (o consejos en la primera ronda) */}
-      <aside className="space-y-5 lg:sticky lg:top-24">
+      {/* Columna lateral: duelo en vivo, marcador y rondas anteriores (o consejos en la primera ronda) */}
+      <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+        <DueloEnVivo
+          letra={letra}
+          miNombre={miNombre}
+          nombreRival={nombreRival}
+          mias={CATEGORIAS.map(({ id }) => empiezaCon(valores[id], letra))}
+          delRival={CATEGORIAS.map(({ id }) => Boolean((rival?.valores?.[id] ?? "").trim()))}
+        />
         {anteriores.length > 0 ? (
           <>
             <div className="space-y-3">
@@ -236,6 +242,70 @@ export default function Tablero({
         </div>
       </div>
     </section>
+  );
+}
+
+/** Qué categorías lleva cada jugador (sin revelar las respuestas del rival). Solo en escritorio. */
+function DueloEnVivo({
+  letra,
+  miNombre,
+  nombreRival,
+  mias,
+  delRival,
+}: {
+  letra: string | null;
+  miNombre: string;
+  nombreRival: string;
+  mias: boolean[];
+  delRival: boolean[];
+}) {
+  const fila = (nombre: string, etiqueta: string, marcadas: boolean[], tono: "primario" | "acento") => {
+    const n = marcadas.filter(Boolean).length;
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2.5">
+          <Avatar nombre={nombre} tono={tono} />
+          <span className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{etiqueta}</span>
+          <span className={`font-display text-xl font-bold tabular-nums ${tono === "primario" ? "text-primario" : "text-acento-oscuro"}`}>
+            {n}/{marcadas.length}
+          </span>
+        </div>
+        <ul className="grid grid-cols-7 gap-1.5">
+          {CATEGORIAS.map((c, i) => (
+            <li
+              key={c.id}
+              title={`${c.nombre}: ${marcadas[i] ? "lista" : "pendiente"}`}
+              className={`grid aspect-square place-items-center rounded-xl text-lg transition duration-300 ${
+                marcadas[i]
+                  ? tono === "primario"
+                    ? "scale-100 bg-primario shadow-[0_3px_0_var(--color-primario-oscuro)]"
+                    : "scale-100 bg-acento shadow-[0_3px_0_var(--color-acento-borde)]"
+                  : "scale-90 bg-cielo-suave opacity-60 grayscale"
+              }`}
+            >
+              <span aria-hidden>{c.icono}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
+  return (
+    <div className="tarjeta hidden animate-subir space-y-5 p-5! [animation-delay:.1s] lg:block">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="etiqueta">Con la {letra}</p>
+          <h2 className="titulo text-xl">Duelo en vivo</h2>
+        </div>
+        <span className="flex items-center gap-1.5 rounded-full bg-acento-suave px-2.5 py-1 text-xs font-extrabold text-acento-oscuro">
+          <span className="size-2 animate-pulse rounded-full bg-acento" /> EN VIVO
+        </span>
+      </div>
+      {fila(miNombre, "Tú", mias, "primario")}
+      <div className="h-0.5 rounded bg-borde" />
+      {fila(nombreRival, nombreRival, delRival, "acento")}
+    </div>
   );
 }
 

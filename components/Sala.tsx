@@ -249,7 +249,7 @@ export default function Sala({ codigo }: { codigo: string }) {
   return (
     <>
       <header className="sticky top-0 z-30 border-b-2 border-borde bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <Link href="/" aria-label="Ir al inicio" className="rounded-xl focus-visible:ring-4 focus-visible:ring-primario/20 focus-visible:outline-none">
             <Logo />
           </Link>
@@ -285,7 +285,7 @@ export default function Sala({ codigo }: { codigo: string }) {
           </main>
         </div>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
           {aviso_}
           {contenido}
         </main>
