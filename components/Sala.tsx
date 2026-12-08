@@ -12,6 +12,8 @@ import Revision from "./Revision";
 import Final from "./Final";
 import { Avatar, Cargando, Ficha, FichasFondo, Logo } from "./Marca";
 import Reglas from "./Reglas";
+import Dialogo from "./Dialogo";
+import { AnuncioBasta, Aviso } from "./Avisos";
 
 type Borrador = { ronda: number; valores: Record<string, string> } | null;
 
@@ -30,11 +32,15 @@ export default function Sala({ codigo }: { codigo: string }) {
     supabaseConfigurado ? "cargando" : "error",
   );
   const [aviso, setAviso] = useState<string | null>(null);
+  const [confirmarFin, setConfirmarFin] = useState(false);
+  const [anuncioBasta, setAnuncioBasta] = useState(false);
+  const cerrarAviso = useCallback(() => setAviso(null), []);
+  const cerrarAnuncio = useCallback(() => setAnuncioBasta(false), []);
   const borrador = useRef<Borrador>(null);
 
   const mostrarError = useCallback((e: unknown) => {
     console.error(e);
-    setAviso("Hubo un problema de conexión. Inténtalo otra vez.");
+    setAviso("¡Ups! Se cortó la conexión. Inténtalo otra vez.");
   }, []);
 
   const recargar = useCallback(async () => {
@@ -97,6 +103,13 @@ export default function Sala({ codigo }: { codigo: string }) {
   // Si el rival paró la mano, guardo lo que alcancé a escribir.
   const estado = partida?.estado;
   const ronda = partida?.ronda;
+
+  // Cuando la ronda pasa de "jugando" a "revision", se anuncia el ¡Basta! a pantalla completa.
+  const [estadoPrevio, setEstadoPrevio] = useState(estado);
+  if (estado !== estadoPrevio) {
+    setEstadoPrevio(estado);
+    if (estadoPrevio === "jugando" && estado === "revision") setAnuncioBasta(true);
+  }
   useEffect(() => {
     if (estado === "revision" && borrador.current?.ronda === ronda) {
       guardarBorrador().then(() => { borrador.current = null; });
@@ -115,7 +128,7 @@ export default function Sala({ codigo }: { codigo: string }) {
       setMiSlot(j.slot);
     } catch (e) {
       const ocupado = (e as { code?: string }).code === "23505";
-      setAviso(ocupado ? "Alguien acaba de entrar en ese lugar." : "No se pudo entrar a la sala.");
+      setAviso(ocupado ? "¡Te ganaron el lugar! Alguien entró justo antes que tú." : "No pudimos meterte a la sala. Inténtalo de nuevo.");
       recargar();
     }
   }
@@ -228,9 +241,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         nombres={nombres}
         onCorregir={corregir}
         onContinuar={() => ejecutar(() => acciones.nuevaRonda(partida))}
-        onFinalizar={() => {
-          if (confirm("¿Terminar la partida? Se mostrará el marcador final.")) ejecutar(() => acciones.finalizarPartida(partida));
-        }}
+        onFinalizar={() => setConfirmarFin(true)}
       />
     );
   } else {
@@ -239,13 +250,6 @@ export default function Sala({ codigo }: { codigo: string }) {
 
   // Sala de espera / entrar: tarjeta + reglas, centradas. El juego usa todo el ancho.
   const entrada = !yo || partida.estado === "esperando";
-  const aviso_ = aviso && (
-    <div role="alert" className="mb-4 flex animate-subir items-start justify-between gap-3 rounded-2xl border-2 border-alto/30 bg-alto/5 px-4 py-3 text-sm font-semibold text-alto">
-      <span>{aviso}</span>
-      <button onClick={() => setAviso(null)} aria-label="Cerrar aviso" className="-m-1 p-1 font-bold">✕</button>
-    </div>
-  );
-
   return (
     <>
       <header className="sticky top-0 z-30 border-b-2 border-borde bg-white/90 backdrop-blur-md">
@@ -269,7 +273,6 @@ export default function Sala({ codigo }: { codigo: string }) {
         <div className="relative isolate flex flex-1 flex-col overflow-hidden">
           <FichasFondo />
           <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
-            {aviso_}
             <div className="grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
               {contenido}
               <Reglas />
@@ -280,16 +283,36 @@ export default function Sala({ codigo }: { codigo: string }) {
         <div className="relative isolate flex flex-1 flex-col overflow-hidden">
           <FichasFondo />
           <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
-            {aviso_}
             {contenido}
           </main>
         </div>
       ) : (
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
-          {aviso_}
           {contenido}
         </main>
       )}
+
+      {aviso && <Aviso mensaje={aviso} onCerrar={cerrarAviso} />}
+      {anuncioBasta && (
+        <AnuncioBasta
+          quien={partida.parado_por === miSlot ? "Tú gritaste Basta" : `${nombres[rivalSlot]} gritó Basta`}
+          onCerrar={cerrarAnuncio}
+        />
+      )}
+      <Dialogo
+        abierto={confirmarFin}
+        icono="🏁"
+        titulo="¿Terminamos aquí?"
+        confirmar="Sí, terminar"
+        cancelar="Seguir jugando"
+        onCerrar={() => setConfirmarFin(false)}
+        onConfirmar={() => {
+          setConfirmarFin(false);
+          ejecutar(() => acciones.finalizarPartida(partida));
+        }}
+      >
+        Se cierra la partida y verán el marcador final. ¡Asegúrate de que {nombres[rivalSlot]} esté de acuerdo!
+      </Dialogo>
     </>
   );
 }
