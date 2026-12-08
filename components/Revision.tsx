@@ -42,114 +42,127 @@ export default function Revision({
   const tono = (s: Slot): "primario" | "acento" => (s === miSlot ? "primario" : "acento");
   const gana: Slot | null = res[1].total === res[2].total ? null : res[1].total > res[2].total ? 1 : 2;
 
-  return (
-    <section className="space-y-5 lg:space-y-6">
-      {/* Encabezado + marcador de la ronda */}
-      <div className="tarjeta animate-subir p-4! sm:p-6!">
-        <div className="flex items-center gap-4">
-          <Ficha letra={partida.letra} tamano="md" className="-rotate-3" />
-          <div className="min-w-0">
-            <p className="etiqueta">Fin de la ronda {partida.ronda}</p>
-            <p className="titulo text-2xl sm:text-3xl">✋ {quien}</p>
-            <p className="text-sm font-semibold text-tinta-suave">Revisen las respuestas y corrijan lo que no valga.</p>
-          </div>
-        </div>
+  const veredicto =
+    gana === null ? "Ronda empatada 🤝" : gana === miSlot ? "¡Ganaste esta ronda! 🎉" : `Esta ronda fue de ${nombres[rivalSlot]}`;
 
-        <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
-          {orden.map((s, i) => (
-            <div
-              key={s}
-              className={`flex min-w-0 items-center gap-3 rounded-3xl border-2 px-3 py-3 ${i === 1 ? "order-3 flex-row-reverse text-right" : ""} ${
-                tono(s) === "primario" ? "border-primario/20 bg-primario-suave" : "border-acento/25 bg-acento-suave"
-              }`}
-            >
-              <span className="hidden min-[400px]:block"><Avatar nombre={nombres[s]} tono={tono(s)} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-extrabold text-tinta-suave">
-                  {nombre(s)} {gana === s && "👑"}
-                </span>
-                <span className={`block font-display text-3xl font-bold tabular-nums sm:text-4xl ${tono(s) === "primario" ? "text-primario" : "text-acento-oscuro"}`}>
-                  {res[s].total}
-                </span>
-              </span>
-            </div>
-          ))}
-          <span className="order-2 grid size-10 place-items-center rounded-full bg-tinta font-display text-sm font-bold text-white shadow-[0_3px_0_#000]">
-            VS
+  const marcadorRonda = (compacto: boolean) => (
+    <div className={compacto ? "grid grid-cols-2 gap-2" : "space-y-2"}>
+      {orden.map((s) => (
+        <div
+          key={s}
+          className={`flex min-w-0 items-center gap-3 rounded-2xl border-2 px-3 py-2 ${
+            tono(s) === "primario" ? "border-primario/20 bg-primario-suave" : "border-acento/25 bg-acento-suave"
+          }`}
+        >
+          <span className={compacto ? "hidden min-[400px]:block" : ""}><Avatar nombre={nombres[s]} tono={tono(s)} /></span>
+          <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-tinta-suave">
+            {nombre(s)} {gana === s && "👑"}
+          </span>
+          <span className={`font-display text-2xl font-bold tabular-nums sm:text-3xl ${tono(s) === "primario" ? "text-primario" : "text-acento-oscuro"}`}>
+            {res[s].total}
           </span>
         </div>
-      </div>
+      ))}
+    </div>
+  );
 
-      {/* Una tarjeta por categoría */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
-        {CATEGORIAS.map((c, i) => {
-          const mio = normalizar(res[miSlot].detalle[i].valor);
-          const iguales = mio !== "" && mio === normalizar(res[rivalSlot].detalle[i].valor);
-          return (
-            <div
-              key={c.id}
-              style={{ animationDelay: `${0.04 * i}s` }}
-              className="animate-subir rounded-3xl border-2 border-borde bg-white p-3 shadow-[0_4px_0_var(--color-borde)]"
-            >
-              <div className="mb-2 flex items-center gap-2 px-1">
-                <span aria-hidden className="text-lg">{c.icono}</span>
-                <p className="etiqueta flex-1">{c.nombre}</p>
-                {iguales && <span className="rounded-full bg-cielo px-2 py-0.5 text-[11px] font-extrabold text-tinta">Repetida</span>}
-              </div>
-              <ul className="space-y-1.5">
+  return (
+    <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
+      <div className="space-y-5">
+        {/* Encabezado */}
+        <div className="tarjeta animate-subir p-4! sm:p-5!">
+          <div className="flex items-center gap-4">
+            <Ficha letra={partida.letra} tamano="md" className="-rotate-3" />
+            <div className="min-w-0">
+              <p className="etiqueta">Fin de la ronda {partida.ronda}</p>
+              <p className="titulo text-2xl sm:text-3xl">✋ {quien}</p>
+              <p className="text-sm font-semibold text-tinta-suave">
+                Revisen las respuestas. Si algo no vale, cambia su puntaje con el selector (<b className="text-tinta">Auto</b> = automático).
+              </p>
+            </div>
+          </div>
+          {/* En móvil y tableta el marcador de la ronda va aquí; en escritorio, en la columna lateral */}
+          <div className="mt-4 xl:hidden">{marcadorRonda(true)}</div>
+        </div>
+
+        {/* Respuestas cara a cara, una fila por categoría */}
+        <div className="space-y-3">
+          <div className="hidden grid-cols-[150px_1fr_1fr] gap-4 px-4 md:grid lg:grid-cols-[170px_1fr_1fr]">
+            <span className="etiqueta">Categoría</span>
+            {orden.map((s) => (
+              <span key={s} className={`etiqueta flex items-center gap-2 ${tono(s) === "primario" ? "text-primario!" : "text-acento-oscuro!"}`}>
+                <span className={`size-2.5 rounded-full ${tono(s) === "primario" ? "bg-primario" : "bg-acento"}`} />
+                {nombre(s)}
+              </span>
+            ))}
+          </div>
+
+          {CATEGORIAS.map((c, i) => {
+            const mio = normalizar(res[miSlot].detalle[i].valor);
+            const iguales = mio !== "" && mio === normalizar(res[rivalSlot].detalle[i].valor);
+            return (
+              <div
+                key={c.id}
+                style={{ animationDelay: `${0.04 * i}s` }}
+                className="grid animate-subir gap-2 rounded-3xl border-2 border-borde bg-white p-3 shadow-[0_4px_0_var(--color-borde)] md:grid-cols-[150px_1fr_1fr] md:items-center md:gap-4 md:px-4 lg:grid-cols-[170px_1fr_1fr]"
+              >
+                <div className="flex items-center gap-2.5 px-1 md:flex-col md:items-start md:gap-1 md:px-0">
+                  <span className="flex items-center gap-2.5">
+                    <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-cielo-suave text-lg lg:size-10 lg:text-xl">{c.icono}</span>
+                    <span className="etiqueta text-tinta!">{c.nombre}</span>
+                  </span>
+                  {iguales && (
+                    <span className="ml-auto rounded-full bg-cielo px-2 py-0.5 text-[11px] font-extrabold text-tinta md:ml-0">Repetida</span>
+                  )}
+                </div>
                 {orden.map((s) => {
                   const d = res[s].detalle[i];
                   return (
-                    <li
+                    <div
                       key={s}
-                      className={`flex items-center gap-2.5 rounded-2xl px-2 py-1.5 ${d.correccion !== null ? "bg-cielo-suave ring-2 ring-cielo" : ""}`}
+                      className={`flex min-w-0 items-center gap-2.5 rounded-2xl px-2 py-1.5 ${
+                        d.correccion !== null ? "bg-cielo-suave ring-2 ring-cielo" : tono(s) === "primario" ? "md:bg-primario-suave/60" : "md:bg-acento-suave/60"
+                      }`}
                     >
                       <span className="sr-only">{nombre(s)}:</span>
-                      <span aria-hidden className={`h-9 w-1.5 shrink-0 rounded-full ${s === miSlot ? "bg-primario" : "bg-acento"}`} />
+                      <span aria-hidden className={`h-9 w-1.5 shrink-0 rounded-full ${tono(s) === "primario" ? "bg-primario" : "bg-acento"}`} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[11px] font-extrabold text-tinta-suave uppercase">{nombre(s)}</span>
-                        <span className={`block truncate font-display text-lg leading-tight ${d.valor.trim() ? "font-medium" : "text-tinta-suave/60"}`}>
+                        <span aria-hidden className="block truncate text-[11px] font-extrabold text-tinta-suave uppercase md:hidden">{nombre(s)}</span>
+                        <span className={`block truncate font-display text-lg leading-tight lg:text-xl ${d.valor.trim() ? "font-medium" : "text-tinta-suave/50"}`}>
                           {d.valor.trim() || "—"}
                         </span>
                       </span>
                       <Puntos valor={d.puntos} />
                       <Corrector d={d} onCorregir={(v) => onCorregir(s, d.categoria, v)} />
-                    </li>
+                    </div>
                   );
                 })}
-              </ul>
-            </div>
-          );
-        })}
-        <div className="flex items-center gap-3 rounded-3xl border-2 border-dashed border-borde-fuerte px-4 py-3 text-sm font-semibold text-tinta-suave">
-          <span aria-hidden className="text-3xl">⚖️</span>
-          <p>¿Algo no vale? Cambia su puntaje con el selector. <b className="text-tinta">Auto</b> = cálculo automático.</p>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Acciones + marcador general */}
-      <div className="grid items-start gap-5 pt-2 lg:grid-cols-2 lg:gap-6">
-        <div className="tarjeta space-y-4 lg:sticky lg:top-24">
+      {/* Columna lateral: resultado de la ronda, acciones y marcador general */}
+      <aside className="grid items-start gap-5 md:grid-cols-2 xl:sticky xl:top-24 xl:grid-cols-1 xl:self-start">
+        <div className="tarjeta animate-subir space-y-4 p-5! [animation-delay:.1s]">
           <div>
-            <p className="etiqueta">¿Todo revisado?</p>
-            <p className="titulo text-2xl">
-              {gana === null ? "Ronda empatada" : gana === miSlot ? "¡Ganaste esta ronda! 🎉" : `Esta ronda fue de ${nombres[rivalSlot]}`}
-            </p>
-            <p className="text-sm font-semibold text-tinta-suave">
-              Cuando los dos estén de acuerdo con los puntos, pasen a la siguiente letra.
-            </p>
+            <p className="etiqueta">Ronda {partida.ronda} · letra {partida.letra}</p>
+            <p className="titulo text-2xl">{veredicto}</p>
           </div>
+          <div className="hidden xl:block">{marcadorRonda(false)}</div>
           <button disabled={avanzando} onClick={() => { setAvanzando(true); onContinuar(); }} className="boton-principal w-full text-xl">
             Siguiente ronda →
           </button>
           <button onClick={onFinalizar} className="boton-secundario w-full">Terminar partida</button>
+          <p className="text-center text-xs font-semibold text-tinta-suave">Pasen a la siguiente letra cuando los dos estén de acuerdo.</p>
         </div>
 
         <div className="space-y-3">
           <h2 className="etiqueta px-1">Marcador general</h2>
           <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} nombres={nombres} miSlot={miSlot} />
         </div>
-      </div>
+      </aside>
     </section>
   );
 }
