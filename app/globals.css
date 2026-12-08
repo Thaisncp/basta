@@ -1,66 +1,119 @@
 @import "tailwindcss";
 
-/* Paleta: cambiar aquí cambia todo el juego. */
+/*
+  Paleta: cambiar aquí cambia todo el juego.
+  Base: blanco · #9ACBD0 (cielo) · #48A6A7 (acento) · #2973B2 (primario)
+*/
 @theme {
-  --color-fondo: #eef2f7;
+  --color-fondo: #ffffff;
   --color-superficie: #ffffff;
-  --color-cabecera: #f6f8fb;
-  --color-tinta: #0f172a;
-  --color-tinta-suave: #64748b;
-  --color-borde: #dde3ec;
-  --color-primario: #4f46e5;
-  --color-primario-oscuro: #3730a3;
-  --color-primario-suave: #eef0ff;
-  --color-alto: #e11d48;
-  --color-verde: #059669;
-  --color-amarillo: #f59e0b;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-tinta: #102a43;
+  --color-tinta-suave: #5a7287;
+  --color-borde: #dcecee;
+  --color-borde-fuerte: #c3dfe2;
+
+  --color-primario: #2973b2;
+  --color-primario-oscuro: #1d5689;
+  --color-primario-suave: #e9f2fb;
+
+  --color-acento: #48a6a7;
+  --color-acento-oscuro: #2b7d7e;
+  --color-acento-borde: #1f6061;
+  --color-acento-suave: #e6f5f5;
+
+  --color-cielo: #9acbd0;
+  --color-cielo-oscuro: #74b0b6;
+  --color-cielo-suave: #f0f8f9;
+
+  /* Solo para errores (respuesta que no empieza con la letra). */
+  --color-alto: #e0505a;
+  --color-alto-oscuro: #b83a43;
+
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-fredoka);
+
+  --animate-flotar: flotar 6s ease-in-out infinite;
+  --animate-aparecer: aparecer 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-subir: subir 0.45s ease-out both;
+  --animate-latir: latir 1.6s ease-in-out infinite;
+  --animate-rebotar: rebotar 1s ease-in-out infinite;
+  --animate-confeti: confeti 3.2s linear infinite;
+
+  @keyframes flotar {
+    0%, 100% { transform: translateY(0) rotate(var(--giro, 0deg)); }
+    50% { transform: translateY(-14px) rotate(var(--giro, 0deg)); }
+  }
+  @keyframes aparecer {
+    from { opacity: 0; transform: scale(0.4) rotate(var(--giro, 0deg)); }
+    to { opacity: 1; transform: scale(1) rotate(var(--giro, 0deg)); }
+  }
+  @keyframes subir {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes latir {
+    0%, 100% { box-shadow: 0 6px 0 var(--color-acento-borde), 0 0 0 0 rgb(72 166 167 / 0.55); }
+    50% { box-shadow: 0 6px 0 var(--color-acento-borde), 0 0 0 14px rgb(72 166 167 / 0); }
+  }
+  @keyframes rebotar {
+    0%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-12px); }
+  }
+  @keyframes confeti {
+    from { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0.8; }
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--color-fondo);
   color: var(--color-tinta);
+  /* Blanco con una trama de puntos muy suave. */
+  background-color: var(--color-fondo);
+  background-image: radial-gradient(rgb(154 203 208 / 0.35) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Botones 3D: se hunden al pulsarlos. */
+@utility boton {
+  @apply inline-flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl px-6 py-3 font-display text-lg font-semibold tracking-wide transition-[transform,box-shadow,filter,background-color] duration-100 select-none focus-visible:ring-4 focus-visible:outline-none active:translate-y-1.5 disabled:cursor-not-allowed disabled:active:translate-y-0;
 }
 
 @layer components {
+  /* Tarjeta con canto inferior, como una ficha de juego. */
   .tarjeta {
-    @apply rounded-2xl border border-borde bg-superficie p-5 shadow-sm;
+    @apply rounded-[28px] border-2 border-borde bg-superficie p-5 shadow-[0_6px_0_var(--color-borde)] sm:p-6;
+  }
+  .etiqueta {
+    @apply text-xs font-extrabold tracking-wider text-tinta-suave uppercase;
+  }
+  .titulo {
+    @apply font-display font-semibold tracking-tight;
   }
   .campo {
-    @apply rounded-lg border border-borde bg-superficie px-3 py-2.5 text-base outline-none transition focus:border-primario focus:ring-2 focus:ring-primario/20;
-  }
-  .boton-principal {
-    @apply inline-flex items-center justify-center rounded-xl bg-primario px-5 py-3 font-bold text-white shadow-sm transition hover:bg-primario-oscuro active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40;
-  }
-  .boton-secundario {
-    @apply inline-flex items-center justify-center rounded-xl border border-borde bg-superficie px-5 py-3 font-bold text-tinta transition hover:bg-cabecera active:scale-[0.98] disabled:opacity-40;
-  }
-  .boton-alto {
-    @apply inline-flex items-center justify-center rounded-xl bg-alto px-5 py-3 font-black text-white shadow-md transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none;
+    @apply w-full rounded-2xl border-2 border-borde-fuerte bg-white px-4 py-3 text-lg font-bold text-tinta shadow-[0_3px_0_var(--color-borde)] transition outline-none placeholder:font-semibold placeholder:text-tinta-suave/45 focus:border-primario focus:shadow-[0_3px_0_var(--color-primario)];
   }
 
-  /* Tablas tipo hoja de cálculo */
-  .hoja {
-    @apply overflow-x-auto rounded-2xl border border-borde bg-superficie shadow-sm;
+  .boton-principal {
+    @apply boton bg-primario text-white shadow-[0_6px_0_var(--color-primario-oscuro)] hover:brightness-110 focus-visible:ring-primario/30 active:shadow-none disabled:bg-cielo disabled:text-white/90 disabled:shadow-[0_6px_0_var(--color-cielo-oscuro)] disabled:hover:brightness-100;
   }
-  .hoja table {
-    @apply w-full border-collapse text-sm;
+  .boton-secundario {
+    @apply boton border-2 border-borde-fuerte bg-white text-primario shadow-[0_6px_0_var(--color-borde-fuerte)] hover:bg-cielo-suave focus-visible:ring-cielo/50 active:shadow-none disabled:opacity-50;
   }
-  .hoja th {
-    @apply border-b border-borde bg-cabecera px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap text-tinta-suave;
-  }
-  .hoja td {
-    @apply border-b border-borde px-3 py-2 align-top;
-  }
-  .hoja td + td,
-  .hoja th + th {
-    @apply border-l;
-  }
-  .hoja tbody tr:last-child td {
-    @apply border-b-0;
-  }
-  .hoja .fija {
-    @apply sticky left-0 z-10;
+  .boton-alto {
+    @apply boton min-h-16 bg-acento text-2xl font-bold text-white shadow-[0_6px_0_var(--color-acento-borde)] hover:brightness-110 focus-visible:ring-acento/40 active:shadow-none disabled:bg-cielo disabled:shadow-[0_6px_0_var(--color-cielo-oscuro)] disabled:hover:brightness-100;
   }
 }

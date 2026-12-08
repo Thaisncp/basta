@@ -1,13 +1,13 @@
 // Reglas del juego (tomadas del prototipo en Google Sheets).
 
 export const CATEGORIAS = [
-  { id: "nombre", nombre: "Nombre" },
-  { id: "apellido", nombre: "Apellido" },
-  { id: "ciudad", nombre: "Ciudad o país" },
-  { id: "color", nombre: "Color" },
-  { id: "fruta", nombre: "Fruta" },
-  { id: "animal", nombre: "Animal" },
-  { id: "cosa", nombre: "Cosa" },
+  { id: "nombre", nombre: "Nombre", icono: "🙋" },
+  { id: "apellido", nombre: "Apellido", icono: "🪪" },
+  { id: "ciudad", nombre: "Ciudad o país", icono: "🌎" },
+  { id: "color", nombre: "Color", icono: "🎨" },
+  { id: "fruta", nombre: "Fruta", icono: "🍓" },
+  { id: "animal", nombre: "Animal", icono: "🐾" },
+  { id: "cosa", nombre: "Cosa", icono: "📦" },
 ] as const;
 
 export type CategoriaId = (typeof CATEGORIAS)[number]["id"];

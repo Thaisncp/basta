@@ -1,16 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIAS, EXIGIR_TODO_LLENO, MAX_CARACTERES } from "@/lib/config";
-import { buscarRespuesta, detalleRonda, empiezaCon } from "@/lib/puntaje";
+import { CATEGORIAS, EXIGIR_TODO_LLENO, LETRAS, MAX_CARACTERES } from "@/lib/config";
+import { buscarRespuesta, detalleRonda, empiezaCon, historial, type DetalleCategoria } from "@/lib/puntaje";
 import type { Partida, Respuesta, Slot } from "@/lib/tipos";
+import { Ficha } from "./Marca";
+import Historial from "./Historial";
 import Puntos from "./Puntos";
+import { TablaPuntaje } from "./Reglas";
 
-/** Ronda en juego, en formato de hoja: una fila por ronda, la actual se escribe aquí. */
+const CATEGORIA = Object.fromEntries(CATEGORIAS.map((c) => [c.id, c])) as Record<string, (typeof CATEGORIAS)[number]>;
+
+/** Ronda en juego: una casilla por categoría y, debajo, las rondas anteriores. */
 export default function Tablero({
   partida,
   respuestas,
   miSlot,
+  miNombre,
   nombreRival,
   onCambio,
   onGuardar,
@@ -19,6 +25,7 @@ export default function Tablero({
   partida: Partida;
   respuestas: Respuesta[];
   miSlot: Slot;
+  miNombre: string;
   nombreRival: string;
   onCambio: (valores: Record<string, string>) => void;
   onGuardar: () => void;
@@ -30,6 +37,7 @@ export default function Tablero({
   );
   const [parando, setParando] = useState(false);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const campos = useRef<(HTMLInputElement | null)[]>([]);
   const letra = partida.letra;
 
   // Registra el borrador al montar (para guardarlo aunque no escriba nada).
@@ -47,115 +55,343 @@ export default function Tablero({
     temporizador.current = setTimeout(onGuardar, 700);
   }
 
+  const total = CATEGORIAS.length;
   const llenas = CATEGORIAS.filter(({ id }) => empiezaCon(valores[id], letra)).length;
   const rival = buscarRespuesta(respuestas, partida.ronda, rivalSlot);
   const llenasRival = CATEGORIAS.filter(({ id }) => (rival?.valores?.[id] ?? "").trim()).length;
-  const puedeParar = !EXIGIR_TODO_LLENO || llenas === CATEGORIAS.length;
+  const puedeParar = !EXIGIR_TODO_LLENO || llenas === total;
+  const { totales } = historial(respuestas, partida.letras, partida.ronda - 1);
 
-  const anteriores = Array.from({ length: partida.ronda - 1 }, (_, i) => i + 1);
-  let acumulado = 0;
+  function parar() {
+    setParando(true);
+    onParar();
+  }
+
+  // Rondas anteriores, con mi total acumulado.
+  const anteriores: FilaAnterior[] = [];
+  for (let ronda = 1; ronda < partida.ronda; ronda++) {
+    const l = partida.letras[ronda - 1] ?? null;
+    const res = detalleRonda(buscarRespuesta(respuestas, ronda, miSlot), buscarRespuesta(respuestas, ronda, rivalSlot), l);
+    const previo = anteriores.at(-1)?.acumulado ?? 0;
+    anteriores.push({ ronda, letra: l, detalle: res.detalle, total: res.total, acumulado: previo + res.total });
+  }
+
+  const botonParar = (
+    <button
+      disabled={!puedeParar || parando}
+      onClick={parar}
+      className={`boton-alto w-full lg:w-auto lg:px-10 ${puedeParar && !parando ? "animate-latir" : ""}`}
+      title={puedeParar ? "" : `Llena las ${total} categorías con la ${letra}`}
+    >
+      ✋ ¡Basta!
+    </button>
+  );
 
   return (
-    <section className="space-y-4">
-      {/* Barra de la ronda */}
-      <div className="tarjeta flex flex-wrap items-center gap-4 p-4!">
-        <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-primario text-4xl font-black text-white" aria-label={`Letra ${letra}`}>
-          {letra}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="font-bold">Ronda {partida.ronda}</p>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-tinta-suave">
-            <span>Tú: <b className="text-tinta tabular-nums">{llenas}/{CATEGORIAS.length}</b></span>
-            <span>{nombreRival}: <b className="text-tinta tabular-nums">{llenasRival}/{CATEGORIAS.length}</b></span>
+    <section className="grid items-start gap-5 pb-32 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:pb-0">
+      <div className="space-y-5 lg:space-y-6">
+      {/* Marcador de la ronda */}
+      <div className="tarjeta animate-subir p-4! sm:p-5!">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <div aria-label={`Letra ${letra}`} role="img">
+            <SorteoLetra letra={letra} />
           </div>
+          <div className="min-w-0 flex-1">
+            <p className="etiqueta">Ronda {partida.ronda}</p>
+            <p className="titulo text-2xl sm:text-3xl">
+              ¡Todo con la <span className="text-primario">{letra}</span>!
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
+              <span className="text-primario">Tú {totales[miSlot]}</span>
+              <span className="text-tinta-suave/50">•</span>
+              <span className="text-acento-oscuro">{nombreRival} {totales[rivalSlot]}</span>
+            </div>
+          </div>
+          <div className="hidden lg:block">{botonParar}</div>
         </div>
-        <button
-          disabled={!puedeParar || parando}
-          onClick={() => { setParando(true); onParar(); }}
-          className="boton-alto w-full text-lg sm:w-auto"
-          title={puedeParar ? "" : `Llena las ${CATEGORIAS.length} categorías con la ${letra}`}
+
+        <div className="mt-4 grid gap-2 border-t-2 border-borde pt-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-1 lg:gap-2 xl:grid-cols-2 xl:gap-6">
+          <Progreso etiqueta="Tú" valor={llenas} total={total} tono="primario" />
+          <Progreso etiqueta={nombreRival} valor={llenasRival} total={total} tono="acento" />
+        </div>
+
+        {llenasRival === total && (
+          <p className="mt-3 animate-aparecer rounded-2xl bg-acento-suave px-3 py-2 text-center text-sm font-extrabold text-acento-oscuro">
+            ⚡ ¡{nombreRival} ya llenó todo! Apúrate
+          </p>
+        )}
+      </div>
+
+      {/* Casillas de la ronda actual */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:gap-4">
+        {CATEGORIAS.map(({ id, nombre, icono }, i) => {
+          const v = valores[id] ?? "";
+          const bien = empiezaCon(v, letra);
+          const mal = v.trim() !== "" && !bien;
+          const ultimo = i === CATEGORIAS.length - 1;
+          return (
+            <label
+              key={id}
+              style={{ animationDelay: `${0.04 * i}s` }}
+              className={`flex animate-subir items-center gap-3 rounded-3xl border-2 bg-white p-3 transition ${
+                mal
+                  ? "border-alto/60 shadow-[0_4px_0_rgb(224_80_90/0.35)]"
+                  : bien
+                    ? "border-acento bg-acento-suave shadow-[0_4px_0_var(--color-acento)]"
+                    : "border-borde-fuerte shadow-[0_4px_0_var(--color-borde-fuerte)] focus-within:border-primario focus-within:shadow-[0_4px_0_var(--color-primario)]"
+              }`}
+            >
+              <span aria-hidden className={`grid size-12 shrink-0 place-items-center rounded-2xl text-2xl ${bien ? "bg-white" : "bg-cielo-suave"}`}>
+                {icono}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate etiqueta ${mal ? "text-alto!" : bien ? "text-acento-oscuro!" : ""}`}>
+                  {mal ? `No empieza con ${letra}` : nombre}
+                </span>
+                <input
+                  ref={(el) => { campos.current[i] = el; }}
+                  autoFocus={i === 0}
+                  value={v}
+                  maxLength={MAX_CARACTERES}
+                  onChange={(e) => cambiar(id, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (ultimo) e.currentTarget.blur();
+                      else campos.current[i + 1]?.focus();
+                    }
+                  }}
+                  aria-label={nombre}
+                  enterKeyHint={ultimo ? "done" : "next"}
+                  placeholder={`${letra}…`}
+                  autoCapitalize="words"
+                  autoCorrect="off"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={mal}
+                  className={`w-full bg-transparent font-display text-xl font-medium outline-none placeholder:text-tinta-suave/35 ${
+                    mal ? "text-alto" : "text-tinta"
+                  }`}
+                />
+              </span>
+              {bien && (
+                <span aria-hidden className="grid size-7 shrink-0 animate-aparecer place-items-center rounded-full bg-acento text-sm font-black text-white">
+                  ✓
+                </span>
+              )}
+              {mal && (
+                <span aria-hidden className="grid size-7 shrink-0 animate-aparecer place-items-center rounded-full bg-alto text-sm font-black text-white">
+                  !
+                </span>
+              )}
+            </label>
+          );
+        })}
+
+        {/* Ayuda: ocupa el hueco que deja la última fila */}
+        <div
+          className={`flex items-center gap-3 rounded-3xl border-2 border-dashed px-4 py-3 text-sm font-semibold ${
+            puedeParar ? "border-acento bg-acento-suave/50 text-acento-oscuro" : "border-borde-fuerte text-tinta-suave"
+          }`}
         >
-          🛑 ¡Párame la mano!
-        </button>
+          <span aria-hidden className="text-3xl">{puedeParar ? "🎉" : "💡"}</span>
+          <p>
+            {puedeParar ? (
+              <><b className="font-extrabold">¡Listo!</b> Grita ¡Basta! antes que {nombreRival}.</>
+            ) : (
+              <>Llena las {total} con la <b className="font-extrabold text-primario">{letra}</b> para poder gritar ¡Basta!</>
+            )}
+          </p>
+        </div>
       </div>
 
-      {/* Hoja */}
-      <div className="hoja">
-        <table className="min-w-[960px]">
-          <thead>
-            <tr>
-              <th className="fija w-14 text-center!">Letra</th>
-              {CATEGORIAS.map((c) => <th key={c.id}>{c.nombre}</th>)}
-              <th className="w-20 text-right!">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {anteriores.map((ronda) => {
-              const l = partida.letras[ronda - 1] ?? null;
-              const res = detalleRonda(
-                buscarRespuesta(respuestas, ronda, miSlot),
-                buscarRespuesta(respuestas, ronda, rivalSlot),
-                l,
-              );
-              acumulado += res.total;
-              return (
-                <tr key={ronda} className="text-tinta-suave">
-                  <td className="fija bg-superficie text-center font-bold text-tinta">{l}</td>
-                  {res.detalle.map((d) => (
-                    <td key={d.categoria}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate">{d.valor || "—"}</span>
-                        <Puntos valor={d.puntos} />
-                      </div>
-                    </td>
-                  ))}
-                  <td className="text-right font-semibold text-tinta tabular-nums">{acumulado}</td>
-                </tr>
-              );
-            })}
-
-            {/* Ronda actual */}
-            <tr className="bg-primario-suave">
-              <td className="fija bg-primario-suave text-center align-middle! text-2xl font-black text-primario">{letra}</td>
-              {CATEGORIAS.map(({ id, nombre }, i) => {
-                const v = valores[id] ?? "";
-                const mal = v.trim() !== "" && !empiezaCon(v, letra);
-                const bien = empiezaCon(v, letra);
-                return (
-                  <td key={id} className="p-1.5!">
-                    <input
-                      aria-label={nombre}
-                      autoFocus={i === 0}
-                      value={v}
-                      maxLength={MAX_CARACTERES}
-                      onChange={(e) => cambiar(id, e.target.value)}
-                      placeholder={`${letra}…`}
-                      autoCapitalize="words"
-                      autoCorrect="off"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className={`w-full rounded-md border bg-superficie px-2 py-2 outline-none transition focus:ring-2 ${
-                        mal
-                          ? "border-alto text-alto focus:ring-alto/20"
-                          : bien
-                            ? "border-verde/50 focus:border-primario focus:ring-primario/20"
-                            : "border-borde focus:border-primario focus:ring-primario/20"
-                      }`}
-                    />
-                  </td>
-                );
-              })}
-              <td className="text-right align-middle! font-semibold tabular-nums">{acumulado}</td>
-            </tr>
-          </tbody>
-        </table>
       </div>
 
-      {!puedeParar && (
-        <p className="text-center text-sm text-tinta-suave">
-          Para parar la mano llena las {CATEGORIAS.length} categorías con la letra <b>{letra}</b>. Lo que esté en rojo no empieza con esa letra.
-        </p>
-      )}
+      {/* Columna lateral: marcador y rondas anteriores (o consejos en la primera ronda) */}
+      <aside className="space-y-5 lg:sticky lg:top-24">
+        {anteriores.length > 0 ? (
+          <>
+            <div className="space-y-3">
+              <h2 className="etiqueta px-1">Marcador</h2>
+              <Historial
+                respuestas={respuestas}
+                letras={partida.letras}
+                hastaRonda={partida.ronda - 1}
+                nombres={{ [miSlot]: miNombre, [rivalSlot]: nombreRival } as Record<Slot, string>}
+                miSlot={miSlot}
+              />
+            </div>
+            <RondasAnteriores filas={anteriores} />
+          </>
+        ) : (
+          <Consejos />
+        )}
+      </aside>
+
+      {/* Barra fija inferior en móvil y tableta */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-borde bg-white/95 px-4 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          <Anillo valor={llenas} total={total} />
+          <div className="flex-1">{botonParar}</div>
+        </div>
+      </div>
     </section>
+  );
+}
+
+/** La letra "gira" como una ruleta antes de quedarse fija. */
+function SorteoLetra({ letra }: { letra: string | null }) {
+  const sinMovimiento = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [mostrada, setMostrada] = useState<string | null>(sinMovimiento ? letra : LETRAS[0]);
+  const [listo, setListo] = useState(sinMovimiento);
+
+  useEffect(() => {
+    if (listo) return;
+    let n = 0;
+    const id = setInterval(() => {
+      n++;
+      if (n >= 14) {
+        clearInterval(id);
+        setMostrada(letra);
+        setListo(true);
+      } else {
+        setMostrada(LETRAS[(n * 7) % LETRAS.length]);
+      }
+    }, 60);
+    return () => clearInterval(id);
+    // Solo al montar: cada ronda vuelve a montar el tablero.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <Ficha
+      letra={mostrada}
+      tamano="md"
+      tono={listo ? "primario" : "cielo"}
+      className={listo ? "animate-aparecer" : "rotate-6"}
+      style={{ "--giro": "-4deg" } as React.CSSProperties}
+    />
+  );
+}
+
+function Progreso({
+  etiqueta,
+  valor,
+  total,
+  tono,
+}: {
+  etiqueta: string;
+  valor: number;
+  total: number;
+  tono: "primario" | "acento";
+}) {
+  return (
+    <div className="flex items-center gap-3 text-sm font-bold">
+      <span className="w-20 truncate text-tinta-suave">{etiqueta}</span>
+      <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-cielo-suave ring-2 ring-borde">
+        <span
+          className={`block h-full rounded-full transition-[width] duration-500 ease-out ${tono === "primario" ? "bg-primario" : "bg-acento"}`}
+          style={{ width: `${(valor / total) * 100}%` }}
+        />
+      </span>
+      <span className="w-9 text-right font-display text-base tabular-nums">{valor}/{total}</span>
+    </div>
+  );
+}
+
+/** Progreso circular para la barra inferior del celular. */
+function Anillo({ valor, total }: { valor: number; total: number }) {
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative grid size-14 shrink-0 place-items-center" aria-label={`${valor} de ${total} listas`} role="img">
+      <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
+        <circle cx="28" cy="28" r={r} fill="none" strokeWidth="6" className="stroke-cielo-suave" />
+        <circle
+          cx="28"
+          cy="28"
+          r={r}
+          fill="none"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - valor / total)}
+          className={`transition-[stroke-dashoffset] duration-500 ${valor === total ? "stroke-acento" : "stroke-primario"}`}
+        />
+      </svg>
+      <span className="font-display text-base font-semibold tabular-nums">{valor}/{total}</span>
+    </div>
+  );
+}
+
+type FilaAnterior = {
+  ronda: number;
+  letra: string | null;
+  detalle: DetalleCategoria[];
+  total: number;
+  acumulado: number;
+};
+
+function RondasAnteriores({ filas }: { filas: FilaAnterior[] }) {
+  return (
+    <div className="space-y-3">
+      <h2 className="etiqueta px-1">Tus respuestas</h2>
+      <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
+        {filas.map((f) => (
+          <details key={f.ronda} className="group rounded-3xl border-2 border-borde bg-white shadow-[0_4px_0_var(--color-borde)]">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
+              <Ficha letra={f.letra} tamano="sm" tono="cielo" />
+              <span className="flex-1">
+                <span className="block font-display text-lg font-semibold">Ronda {f.ronda}</span>
+                <span className="block text-xs font-bold text-tinta-suave">Acumulado {f.acumulado}</span>
+              </span>
+              <Puntos valor={f.total} grande />
+              <span aria-hidden className="text-tinta-suave transition group-open:rotate-180">▾</span>
+            </summary>
+            <dl className="grid gap-2 border-t-2 border-borde px-3 py-3 text-sm">
+              {f.detalle.map((d) => (
+                <div key={d.categoria} className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden className="text-base">{CATEGORIA[d.categoria]?.icono}</span>
+                  <div className="min-w-0 flex-1">
+                    <dt className="sr-only">{CATEGORIA[d.categoria]?.nombre}</dt>
+                    <dd className={`truncate ${d.valor ? "font-bold" : "text-tinta-suave"}`}>{d.valor || "—"}</dd>
+                  </div>
+                  <Puntos valor={d.puntos} />
+                </div>
+              ))}
+            </dl>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const CONSEJOS = [
+  { icono: "⌨️", texto: "Pulsa Enter para saltar a la siguiente casilla." },
+  { icono: "✨", texto: "Las tildes y mayúsculas no importan: “Mexico” vale igual que “México”." },
+  { icono: "🧠", texto: "Busca respuestas poco comunes: si coinciden con las de tu rival valen la mitad." },
+];
+
+function Consejos() {
+  return (
+    <div className="tarjeta animate-subir space-y-5 [animation-delay:.15s]">
+      <div>
+        <p className="etiqueta">Primera ronda</p>
+        <h2 className="titulo text-xl">Consejos rápidos</h2>
+      </div>
+      <ul className="space-y-3">
+        {CONSEJOS.map((c, i) => (
+          <li key={i} className="flex items-start gap-3 text-sm font-semibold text-tinta-suave">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-cielo-suave text-lg">{c.icono}</span>
+            <span className="pt-1">{c.texto}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="space-y-2">
+        <p className="etiqueta">Puntaje</p>
+        <TablaPuntaje />
+      </div>
+    </div>
   );
 }

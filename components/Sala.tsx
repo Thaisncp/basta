@@ -10,6 +10,8 @@ import Espera from "./Espera";
 import Tablero from "./Tablero";
 import Revision from "./Revision";
 import Final from "./Final";
+import { Avatar, Cargando, Ficha, FichasFondo, Logo } from "./Marca";
+import Reglas from "./Reglas";
 
 type Borrador = { ronda: number; valores: Record<string, string> } | null;
 
@@ -151,19 +153,28 @@ export default function Sala({ codigo }: { codigo: string }) {
   }
 
   // ---------- Render ----------
-  if (estadoCarga === "cargando") return <Centro>Cargando sala…</Centro>;
+  if (estadoCarga === "cargando")
+    return (
+      <Centro>
+        <Cargando texto="Entrando a la sala…" />
+      </Centro>
+    );
   if (estadoCarga === "no-existe")
     return (
       <Centro>
-        <p className="text-lg">No existe la sala <b>{codigo}</b>.</p>
-        <Link href="/" className="boton-secundario mt-4">Volver al inicio</Link>
+        <Ficha letra="?" tamano="lg" tono="cielo" className="-rotate-6" />
+        <p className="titulo mt-8 text-2xl">No existe la sala <span className="text-primario">{codigo}</span></p>
+        <p className="mt-1 text-tinta-suave">Revisa que el código esté bien escrito.</p>
+        <Link href="/" className="boton-principal mt-8">Volver al inicio</Link>
       </Centro>
     );
   if (estadoCarga === "error" || !partida)
     return (
       <Centro>
-        <p className="text-lg">No se pudo conectar con el servidor.</p>
-        <button onClick={recargar} className="boton-secundario mt-4">Reintentar</button>
+        <Ficha letra="!" tamano="lg" tono="cielo" className="rotate-6" />
+        <p className="titulo mt-8 text-2xl">No se pudo conectar</p>
+        <p className="mt-1 text-tinta-suave">Revisa tu internet e inténtalo de nuevo.</p>
+        <button onClick={recargar} className="boton-principal mt-8">Reintentar</button>
       </Centro>
     );
 
@@ -201,6 +212,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         partida={partida}
         respuestas={respuestas}
         miSlot={yo.slot}
+        miNombre={yo.nombre}
         nombreRival={rival?.nombre ?? "Rival"}
         onCambio={(valores) => { borrador.current = { ronda: partida.ronda, valores }; }}
         onGuardar={guardarBorrador}
@@ -225,33 +237,68 @@ export default function Sala({ codigo }: { codigo: string }) {
     contenido = <Final partida={partida} respuestas={respuestas} miSlot={yo.slot} nombres={nombres} />;
   }
 
-  // Las pantallas con tabla usan todo el ancho; las de entrada, una columna centrada.
-  const ancho = yo && partida.estado !== "esperando" ? "max-w-6xl" : "max-w-xl";
+  // Sala de espera / entrar: tarjeta + reglas, centradas. El juego usa todo el ancho.
+  const entrada = !yo || partida.estado === "esperando";
+  const aviso_ = aviso && (
+    <div role="alert" className="mb-4 flex animate-subir items-start justify-between gap-3 rounded-2xl border-2 border-alto/30 bg-alto/5 px-4 py-3 text-sm font-semibold text-alto">
+      <span>{aviso}</span>
+      <button onClick={() => setAviso(null)} aria-label="Cerrar aviso" className="-m-1 p-1 font-bold">✕</button>
+    </div>
+  );
 
   return (
     <>
-      <header className="border-b border-borde bg-superficie">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link href="/" className="text-xl font-black tracking-tight text-primario">¡Basta!</Link>
-          <div className="flex items-center gap-3 text-sm text-tinta-suave">
-            {yo && <span className="hidden sm:inline">Juegas como <b className="text-tinta">{yo.nombre}</b></span>}
-            <span className="rounded-lg bg-cabecera px-2.5 py-1 font-mono font-bold tracking-widest text-tinta">{codigo}</span>
+      <header className="sticky top-0 z-30 border-b-2 border-borde bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <Link href="/" aria-label="Ir al inicio" className="rounded-xl focus-visible:ring-4 focus-visible:ring-primario/20 focus-visible:outline-none">
+            <Logo />
+          </Link>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="hidden flex-col items-end leading-tight sm:flex">
+              <span className="text-[11px] font-extrabold tracking-wider text-tinta-suave uppercase">Sala</span>
+              <span className="font-display text-lg font-semibold tracking-[0.2em] text-primario">{codigo}</span>
+            </span>
+            <span className="rounded-xl bg-cielo-suave px-2.5 py-1 font-display text-base font-semibold tracking-[0.2em] text-primario sm:hidden">
+              {codigo}
+            </span>
+            {yo && <span title={`Juegas como ${yo.nombre}`}><Avatar nombre={yo.nombre} tono={yo.slot === 1 ? "primario" : "acento"} /></span>}
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full ${ancho} flex-1 px-4 py-6`}>
-        {aviso && (
-          <div className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-alto/10 px-4 py-3 text-sm text-alto">
-            <span>{aviso}</span>
-            <button onClick={() => setAviso(null)} aria-label="Cerrar aviso" className="font-bold">✕</button>
-          </div>
-        )}
-        {contenido}
-      </main>
+      {entrada ? (
+        <div className="relative isolate flex flex-1 flex-col overflow-hidden">
+          <FichasFondo />
+          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
+            {aviso_}
+            <div className="grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
+              {contenido}
+              <Reglas />
+            </div>
+          </main>
+        </div>
+      ) : partida.estado === "finalizada" ? (
+        <div className="relative isolate flex flex-1 flex-col overflow-hidden">
+          <FichasFondo />
+          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
+            {aviso_}
+            {contenido}
+          </main>
+        </div>
+      ) : (
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
+          {aviso_}
+          {contenido}
+        </main>
+      )}
     </>
   );
 }
 
 function Centro({ children }: { children: React.ReactNode }) {
-  return <main className="flex flex-1 flex-col items-center justify-center p-6 text-center">{children}</main>;
+  return (
+    <main className="relative isolate flex flex-1 flex-col items-center justify-center overflow-hidden p-6 text-center">
+      <FichasFondo />
+      {children}
+    </main>
+  );
 }
