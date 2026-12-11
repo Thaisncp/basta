@@ -14,7 +14,7 @@ const TAMANOS = {
   sm: "size-10 rounded-xl text-xl [--canto:3px]",
   md: "size-16 rounded-2xl text-4xl [--canto:5px] sm:size-20 sm:text-5xl",
   lg: "size-24 rounded-3xl text-6xl [--canto:7px] sm:size-28 sm:text-7xl",
-  titulo: "size-14 rounded-2xl text-4xl [--canto:5px] sm:size-20 sm:rounded-3xl sm:text-6xl sm:[--canto:7px]",
+  titulo: "size-12 rounded-2xl text-3xl min-[360px]:size-14 min-[360px]:text-4xl [--canto:5px] sm:size-20 sm:rounded-3xl sm:text-6xl sm:[--canto:7px]",
 };
 
 /** Ficha de letra con canto 3D, como las de un juego de mesa. */
@@ -47,7 +47,7 @@ export function Logo() {
   return (
     <span className="inline-flex items-center gap-2.5">
       <Ficha letra="B" tamano="sm" className="-rotate-6" />
-      <span className="font-display text-2xl font-bold tracking-tight text-primario">¡Basta!</span>
+      <span className="font-display text-2xl font-bold tracking-tight text-primario max-[400px]:hidden">¡Basta!</span>
     </span>
   );
 }

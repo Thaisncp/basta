@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { configDe } from "@/lib/config";
+import { useIdioma } from "@/lib/idioma";
 import { historial } from "@/lib/puntaje";
 import type { Partida, Respuesta, Slot } from "@/lib/tipos";
 import Historial from "./Historial";
@@ -15,25 +19,27 @@ export default function Final({
   miSlot: Slot;
   nombres: Record<Slot, string>;
 }) {
-  const { totales, filas } = historial(respuestas, partida.letras, partida.ronda);
+  const { t } = useIdioma();
+  const ids = configDe(partida).categorias.map((c) => c.id);
+  const { totales, filas } = historial(respuestas, partida.letras, partida.ronda, ids);
   const rivalSlot: Slot = miSlot === 1 ? 2 : 1;
   const empate = totales[miSlot] === totales[rivalSlot];
   const gane = totales[miSlot] > totales[rivalSlot];
   const ganador: Slot | null = empate ? null : gane ? miSlot : rivalSlot;
-  const resultado = empate ? "¡Empate!" : gane ? "¡Ganaste!" : `¡Ganó ${nombres[rivalSlot]}!`;
+  const resultado = empate ? t.final.empate : gane ? t.final.ganaste : t.final.gano(nombres[rivalSlot]);
   const frase = empate
-    ? "Mentes gemelas. Toca la revancha."
+    ? t.final.fraseEmpate
     : gane
-      ? `Le ganaste a ${nombres[rivalSlot]} por ${totales[miSlot] - totales[rivalSlot]} puntos.`
-      : `Te faltaron ${totales[rivalSlot] - totales[miSlot]} puntos. ¡La próxima es tuya!`;
+      ? t.final.fraseGane(nombres[rivalSlot], totales[miSlot] - totales[rivalSlot])
+      : t.final.frasePerdi(totales[rivalSlot] - totales[miSlot]);
 
   // Datos curiosos de la partida.
   const rondasGanadas = (s: Slot) => filas.filter((f) => f.puntos[s] > f.puntos[s === 1 ? 2 : 1]).length;
   const mejor = filas.reduce((m, f) => (f.puntos[miSlot] > (m?.puntos[miSlot] ?? -1) ? f : m), filas[0]);
   const datos = [
-    { icono: "🎯", valor: partida.ronda, texto: partida.ronda === 1 ? "ronda jugada" : "rondas jugadas" },
-    { icono: "🏅", valor: rondasGanadas(miSlot), texto: "rondas ganadas" },
-    { icono: "🔥", valor: mejor ? mejor.puntos[miSlot] : 0, texto: mejor ? `tu mejor ronda (${mejor.letra})` : "tu mejor ronda" },
+    { icono: "🎯", valor: partida.ronda, texto: t.final.rondasJugadas(partida.ronda) },
+    { icono: "🏅", valor: rondasGanadas(miSlot), texto: t.final.rondasGanadas },
+    { icono: "🔥", valor: mejor ? mejor.puntos[miSlot] : 0, texto: t.final.mejorRonda(mejor?.letra ?? null) },
   ];
 
   return (
@@ -46,7 +52,7 @@ export default function Final({
           <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-acento/50" />
           <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 size-56 rounded-full bg-cielo/25" />
           <div className="relative">
-            <p className="text-xs font-extrabold tracking-widest text-white/75 uppercase">Partida terminada</p>
+            <p className="text-xs font-extrabold tracking-widest text-white/75 uppercase">{t.final.terminada}</p>
             <p className="mt-3 text-6xl sm:text-7xl" aria-hidden>{empate ? "🤝" : gane ? "🏆" : "🥈"}</p>
             <p className="titulo mt-3 text-4xl wrap-break-word sm:text-5xl">{resultado}</p>
             <p className="mt-2 font-semibold text-white/85">{frase}</p>
@@ -61,7 +67,7 @@ export default function Final({
                 >
                   <Avatar nombre={nombres[s]} tono={s === miSlot ? "primario" : "acento"} />
                   <p className="max-w-full truncate text-sm font-extrabold">
-                    {s === miSlot ? "Tú" : nombres[s]} {ganador === s && "👑"}
+                    {s === miSlot ? t.comun.tu : nombres[s]} {ganador === s && "👑"}
                   </p>
                   <p className="font-display text-4xl font-bold tabular-nums sm:text-5xl">{totales[s]}</p>
                 </div>
@@ -72,8 +78,8 @@ export default function Final({
       </div>
 
       <div className="pointer-events-auto animate-subir space-y-4 [animation-delay:.2s]">
-        <h2 className="etiqueta px-1">Marcador por ronda</h2>
-        <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} nombres={nombres} miSlot={miSlot} />
+        <h2 className="etiqueta px-1">{t.final.marcador}</h2>
+        <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} nombres={nombres} miSlot={miSlot} ids={ids} />
 
         {/* Datos */}
         <ul className="grid grid-cols-3 gap-3">
@@ -90,7 +96,7 @@ export default function Final({
           ))}
         </ul>
 
-        <Link href="/" className="boton-principal w-full text-xl">¡Jugar otra partida!</Link>
+        <Link href="/" className="boton-principal w-full text-xl">{t.final.otra}</Link>
       </div>
     </section>
   );

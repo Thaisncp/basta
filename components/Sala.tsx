@@ -15,7 +15,11 @@ import { FichasFondo } from "./FichasFondo";
 import Reglas from "./Reglas";
 import Dialogo from "./Dialogo";
 import { AnuncioBasta, Aviso } from "./Avisos";
+import SelectorIdioma from "./SelectorIdioma";
+import { useIdioma } from "@/lib/idioma";
+import { configDe } from "@/lib/config";
 
+type ClaveAviso = "errorConexion" | "lugarOcupado" | "errorEntrar";
 type Borrador = { ronda: number; valores: Record<string, string> } | null;
 
 function mezclarRespuesta(lista: Respuesta[], r: Respuesta): Respuesta[] {
@@ -24,6 +28,7 @@ function mezclarRespuesta(lista: Respuesta[], r: Respuesta): Respuesta[] {
 }
 
 export default function Sala({ codigo }: { codigo: string }) {
+  const { t } = useIdioma();
   const [partida, setPartida] = useState<Partida | null>(null);
   const [jugadores, setJugadores] = useState<Jugador[]>([]);
   const [respuestas, setRespuestas] = useState<Respuesta[]>([]);
@@ -32,7 +37,7 @@ export default function Sala({ codigo }: { codigo: string }) {
   const [estadoCarga, setEstadoCarga] = useState<"cargando" | "listo" | "no-existe" | "error">(
     supabaseConfigurado ? "cargando" : "error",
   );
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<ClaveAviso | null>(null);
   const [confirmarFin, setConfirmarFin] = useState(false);
   const [anuncioBasta, setAnuncioBasta] = useState(false);
   const cerrarAviso = useCallback(() => setAviso(null), []);
@@ -41,7 +46,7 @@ export default function Sala({ codigo }: { codigo: string }) {
 
   const mostrarError = useCallback((e: unknown) => {
     console.error(e);
-    setAviso("¡Ups! Se cortó la conexión. Inténtalo otra vez.");
+    setAviso("errorConexion");
   }, []);
 
   const recargar = useCallback(async () => {
@@ -129,7 +134,7 @@ export default function Sala({ codigo }: { codigo: string }) {
       setMiSlot(j.slot);
     } catch (e) {
       const ocupado = (e as { code?: string }).code === "23505";
-      setAviso(ocupado ? "¡Te ganaron el lugar! Alguien entró justo antes que tú." : "No pudimos meterte a la sala. Inténtalo de nuevo.");
+      setAviso(ocupado ? "lugarOcupado" : "errorEntrar");
       recargar();
     }
   }
@@ -170,25 +175,25 @@ export default function Sala({ codigo }: { codigo: string }) {
   if (estadoCarga === "cargando")
     return (
       <Centro>
-        <Cargando texto="Entrando a la sala…" />
+        <Cargando texto={t.sala.cargando} />
       </Centro>
     );
   if (estadoCarga === "no-existe")
     return (
       <Centro>
         <Ficha letra="?" tamano="lg" tono="cielo" className="-rotate-6" />
-        <p className="titulo mt-8 text-2xl">No existe la sala <span className="text-primario">{codigo}</span></p>
-        <p className="mt-1 text-tinta-suave">Revisa que el código esté bien escrito.</p>
-        <Link href="/" className="boton-principal mt-8">Volver al inicio</Link>
+        <p className="titulo mt-8 text-2xl">{t.sala.noExiste} <span className="text-primario">{codigo}</span></p>
+        <p className="mt-1 text-tinta-suave">{t.sala.revisaCodigo}</p>
+        <Link href="/" className="boton-principal mt-8">{t.sala.volver}</Link>
       </Centro>
     );
   if (estadoCarga === "error" || !partida)
     return (
       <Centro>
         <Ficha letra="!" tamano="lg" tono="cielo" className="rotate-6" />
-        <p className="titulo mt-8 text-2xl">No se pudo conectar</p>
-        <p className="mt-1 text-tinta-suave">Revisa tu internet e inténtalo de nuevo.</p>
-        <button onClick={recargar} className="boton-principal mt-8">Reintentar</button>
+        <p className="titulo mt-8 text-2xl">{t.sala.sinConexion}</p>
+        <p className="mt-1 text-tinta-suave">{t.sala.revisaInternet}</p>
+        <button onClick={recargar} className="boton-principal mt-8">{t.sala.reintentar}</button>
       </Centro>
     );
 
@@ -196,8 +201,8 @@ export default function Sala({ codigo }: { codigo: string }) {
   const rivalSlot: Slot = miSlot === 2 ? 1 : 2;
   const rival = jugadores.find((j) => j.slot === rivalSlot);
   const nombres: Record<Slot, string> = {
-    1: jugadores.find((j) => j.slot === 1)?.nombre ?? "Jugador 1",
-    2: jugadores.find((j) => j.slot === 2)?.nombre ?? "Jugador 2",
+    1: jugadores.find((j) => j.slot === 1)?.nombre ?? t.comun.jugador(1),
+    2: jugadores.find((j) => j.slot === 2)?.nombre ?? t.comun.jugador(2),
   };
 
   let contenido: React.ReactNode;
@@ -227,7 +232,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         respuestas={respuestas}
         miSlot={yo.slot}
         miNombre={yo.nombre}
-        nombreRival={rival?.nombre ?? "Rival"}
+        nombreRival={rival?.nombre ?? t.comun.rival}
         onCambio={(valores) => { borrador.current = { ronda: partida.ronda, valores }; }}
         onGuardar={guardarBorrador}
         onParar={parar}
@@ -243,6 +248,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         onCorregir={corregir}
         onContinuar={() => ejecutar(() => acciones.nuevaRonda(partida))}
         onFinalizar={() => setConfirmarFin(true)}
+        onVerFinal={() => ejecutar(() => acciones.finalizarPartida(partida))}
       />
     );
   } else {
@@ -255,18 +261,19 @@ export default function Sala({ codigo }: { codigo: string }) {
     <>
       <header className="sticky top-0 z-30 border-b-2 border-borde bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <Link href="/" aria-label="Ir al inicio" className="rounded-xl focus-visible:ring-4 focus-visible:ring-primario/20 focus-visible:outline-none">
+          <Link href="/" aria-label={t.sala.irInicio} className="rounded-xl focus-visible:ring-4 focus-visible:ring-primario/20 focus-visible:outline-none">
             <Logo />
           </Link>
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <SelectorIdioma />
             <span className="hidden flex-col items-end leading-tight sm:flex">
-              <span className="text-[11px] font-extrabold tracking-wider text-tinta-suave uppercase">Sala</span>
+              <span className="text-[11px] font-extrabold tracking-wider text-tinta-suave uppercase">{t.sala.sala}</span>
               <span className="font-display text-lg font-semibold tracking-[0.2em] text-primario">{codigo}</span>
             </span>
             <span className="rounded-xl bg-cielo-suave px-2.5 py-1 font-display text-base font-semibold tracking-[0.2em] text-primario sm:hidden">
               {codigo}
             </span>
-            {yo && <span title={`Juegas como ${yo.nombre}`}><Avatar nombre={yo.nombre} tono={yo.slot === 1 ? "primario" : "acento"} /></span>}
+            {yo && <span title={t.sala.juegasComo(yo.nombre)}><Avatar nombre={yo.nombre} tono={yo.slot === 1 ? "primario" : "acento"} /></span>}
           </div>
         </div>
       </header>
@@ -276,7 +283,7 @@ export default function Sala({ codigo }: { codigo: string }) {
           <main className="pointer-events-none mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
             <div className="grid items-center gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8 [&>*]:pointer-events-auto">
               {contenido}
-              <Reglas />
+              <Reglas config={configDe(partida)} />
             </div>
           </main>
         </div>
@@ -293,26 +300,26 @@ export default function Sala({ codigo }: { codigo: string }) {
         </main>
       )}
 
-      {aviso && <Aviso mensaje={aviso} onCerrar={cerrarAviso} />}
+      {aviso && <Aviso mensaje={t.sala[aviso]} onCerrar={cerrarAviso} />}
       {anuncioBasta && (
         <AnuncioBasta
-          quien={partida.parado_por === miSlot ? "Tú gritaste Basta" : `${nombres[rivalSlot]} gritó Basta`}
+          quien={partida.parado_por === miSlot ? t.sala.gritoTu : t.sala.gritoRival(nombres[rivalSlot])}
           onCerrar={cerrarAnuncio}
         />
       )}
       <Dialogo
         abierto={confirmarFin}
         icono="🏁"
-        titulo="¿Terminamos aquí?"
-        confirmar="Sí, terminar"
-        cancelar="Seguir jugando"
+        titulo={t.sala.terminarTitulo}
+        confirmar={t.sala.terminarSi}
+        cancelar={t.sala.seguirJugando}
         onCerrar={() => setConfirmarFin(false)}
         onConfirmar={() => {
           setConfirmarFin(false);
           ejecutar(() => acciones.finalizarPartida(partida));
         }}
       >
-        Se cierra la partida y verán el marcador final. ¡Asegúrate de que {nombres[rivalSlot]} esté de acuerdo!
+        {t.sala.terminarTexto(nombres[rivalSlot])}
       </Dialogo>
     </>
   );

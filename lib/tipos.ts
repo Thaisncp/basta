@@ -1,3 +1,5 @@
+import type { ConfigPartida } from "./config";
+
 export type Slot = 1 | 2;
 export type Estado = "esperando" | "jugando" | "revision" | "finalizada";
 
@@ -9,6 +11,7 @@ export interface Partida {
   letra: string | null;
   letras: string[];
   parado_por: Slot | null;
+  config?: Partial<ConfigPartida> | null; // opciones elegidas al crear la sala (null en partidas antiguas)
 }
 
 export interface Jugador {

@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIAS, EXIGIR_TODO_LLENO, LETRAS, MAX_CARACTERES } from "@/lib/config";
+import { configDe, letrasDe, MAX_CARACTERES, type CategoriaVista } from "@/lib/config";
+import { useCategorias, useIdioma } from "@/lib/idioma";
 import { buscarRespuesta, detalleRonda, empiezaCon, historial, type DetalleCategoria } from "@/lib/puntaje";
 import type { Partida, Respuesta, Slot } from "@/lib/tipos";
 import { Avatar, Ficha } from "./Marca";
 import Historial from "./Historial";
 import Puntos from "./Puntos";
 import { TablaPuntaje } from "./Reglas";
-
-const CATEGORIA = Object.fromEntries(CATEGORIAS.map((c) => [c.id, c])) as Record<string, (typeof CATEGORIAS)[number]>;
 
 /** Ronda en juego: una casilla por categoría y, debajo, las rondas anteriores. */
 export default function Tablero({
@@ -31,6 +30,10 @@ export default function Tablero({
   onGuardar: () => void;
   onParar: () => void;
 }) {
+  const { t } = useIdioma();
+  const categorias = useCategorias(partida);
+  const ids = categorias.map((c) => c.id);
+  const config = configDe(partida);
   const rivalSlot: Slot = miSlot === 1 ? 2 : 1;
   const [valores, setValores] = useState<Record<string, string>>(
     () => buscarRespuesta(respuestas, partida.ronda, miSlot)?.valores ?? {},
@@ -55,12 +58,14 @@ export default function Tablero({
     temporizador.current = setTimeout(onGuardar, 700);
   }
 
-  const total = CATEGORIAS.length;
-  const llenas = CATEGORIAS.filter(({ id }) => empiezaCon(valores[id], letra)).length;
+  const total = categorias.length;
+  const mias = ids.map((id) => empiezaCon(valores[id], letra));
+  const llenas = mias.filter(Boolean).length;
   const rival = buscarRespuesta(respuestas, partida.ronda, rivalSlot);
-  const llenasRival = CATEGORIAS.filter(({ id }) => (rival?.valores?.[id] ?? "").trim()).length;
-  const puedeParar = !EXIGIR_TODO_LLENO || llenas === total;
-  const { totales } = historial(respuestas, partida.letras, partida.ronda - 1);
+  const delRival = ids.map((id) => Boolean((rival?.valores?.[id] ?? "").trim()));
+  const llenasRival = delRival.filter(Boolean).length;
+  const puedeParar = !config.exigirTodo || llenas === total;
+  const { totales } = historial(respuestas, partida.letras, partida.ronda - 1, ids);
 
   function parar() {
     setParando(true);
@@ -71,69 +76,59 @@ export default function Tablero({
   const anteriores: FilaAnterior[] = [];
   for (let ronda = 1; ronda < partida.ronda; ronda++) {
     const l = partida.letras[ronda - 1] ?? null;
-    const res = detalleRonda(buscarRespuesta(respuestas, ronda, miSlot), buscarRespuesta(respuestas, ronda, rivalSlot), l);
+    const res = detalleRonda(buscarRespuesta(respuestas, ronda, miSlot), buscarRespuesta(respuestas, ronda, rivalSlot), l, ids);
     const previo = anteriores.at(-1)?.acumulado ?? 0;
     anteriores.push({ ronda, letra: l, detalle: res.detalle, total: res.total, acumulado: previo + res.total });
   }
 
-  const botonParar = (
-    <button
-      disabled={!puedeParar || parando}
-      onClick={parar}
-      className={`boton-alto w-full lg:w-auto lg:px-10 ${puedeParar && !parando ? "animate-latir" : ""}`}
-      title={puedeParar ? "" : `Llena las ${total} categorías con la ${letra}`}
-    >
-      ✋ ¡Basta!
-    </button>
-  );
-
   return (
-    <section className="grid gap-5 pb-32 lg:min-h-[calc(100dvh-8.5rem)] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 lg:pb-0">
+    <section className="grid gap-5 lg:min-h-[calc(100dvh-8.5rem)] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
       <div className="flex flex-col gap-5 lg:gap-6">
         {/* Marcador de la ronda */}
         <div className="tarjeta animate-subir p-4! sm:p-5!">
           <div className="flex items-center gap-4 sm:gap-6">
-            <div aria-label={`Letra ${letra}`} role="img">
-              <SorteoLetra letra={letra} />
+            <div aria-label={letra ?? ""} role="img">
+              <SorteoLetra letra={letra} letras={letrasDe(config)} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="etiqueta">Ronda {partida.ronda}</p>
+              <p className="etiqueta">
+                {config.rondas ? t.comun.rondaDe(partida.ronda, config.rondas) : t.comun.ronda(partida.ronda)}
+              </p>
               <p className="titulo text-2xl sm:text-3xl lg:text-4xl">
-                ¡Todo con la <span className="text-primario">{letra}</span>!
+                {t.tablero.todoCon} <span className="text-primario">{letra}</span>!
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
-                <span className="text-primario">Tú {totales[miSlot]}</span>
+                <span className="text-primario">{t.comun.tu} {totales[miSlot]}</span>
                 <span className="text-tinta-suave/50">•</span>
                 <span className="text-acento-oscuro">{nombreRival} {totales[rivalSlot]}</span>
               </div>
             </div>
-            <div className="hidden lg:block">{botonParar}</div>
           </div>
 
           <div className="mt-4 grid gap-2 border-t-2 border-borde pt-4 sm:grid-cols-2 sm:gap-6 lg:hidden">
-            <Progreso etiqueta="Tú" valor={llenas} total={total} tono="primario" />
+            <Progreso etiqueta={t.comun.tu} valor={llenas} total={total} tono="primario" />
             <Progreso etiqueta={nombreRival} valor={llenasRival} total={total} tono="acento" />
           </div>
 
           {llenasRival === total && (
             <p className="mt-3 animate-aparecer rounded-2xl bg-acento-suave px-3 py-2 text-center text-sm font-extrabold text-acento-oscuro">
-              ⚡ ¡{nombreRival} ya llenó todo! Apúrate
+              {t.tablero.yaLleno(nombreRival)}
             </p>
           )}
         </div>
 
         {/* Casillas de la ronda actual: en escritorio llenan el alto de la pantalla */}
         <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:auto-rows-fr lg:gap-4">
-          {CATEGORIAS.map(({ id, nombre, icono }, i) => {
+          {categorias.map(({ id, nombre, icono }, i) => {
             const v = valores[id] ?? "";
             const bien = empiezaCon(v, letra);
             const mal = v.trim() !== "" && !bien;
-            const ultimo = i === CATEGORIAS.length - 1;
+            const ultimo = i === total - 1;
             return (
               <label
                 key={id}
                 style={{ animationDelay: `${0.04 * i}s` }}
-                className={`grid animate-subir cursor-text grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-3xl border-2 p-3 transition lg:grid-rows-[auto_1fr] lg:gap-y-3 lg:p-5 ${
+                className={`grid animate-subir cursor-text ${ultimo && total % 2 ? "sm:col-span-2" : ""} grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-3xl border-2 p-3 transition lg:grid-rows-[auto_1fr] lg:gap-y-3 lg:p-5 ${
                   mal
                     ? "border-alto/60 bg-white shadow-[0_4px_0_rgb(224_80_90/0.35)]"
                     : bien
@@ -148,7 +143,7 @@ export default function Tablero({
                   {icono}
                 </span>
                 <span className={`col-start-2 row-start-1 block truncate etiqueta lg:text-sm ${mal ? "text-alto!" : bien ? "text-acento-oscuro!" : ""}`}>
-                  {mal ? `No empieza con ${letra}` : nombre}
+                  {mal ? t.tablero.noEmpieza(letra ?? "") : nombre}
                 </span>
                 <span className="col-start-3 row-span-2 row-start-1 lg:row-span-1">
                   {bien ? (
@@ -188,21 +183,36 @@ export default function Tablero({
             );
           })}
 
-          {/* Ayuda: ocupa el hueco que deja la última fila */}
-          <div
-            className={`flex items-center gap-3 rounded-3xl border-2 border-dashed px-4 py-3 text-sm font-semibold lg:flex-col lg:justify-center lg:text-center lg:text-base ${
-              puedeParar ? "border-acento bg-acento-suave/50 text-acento-oscuro" : "border-borde-fuerte bg-white/60 text-tinta-suave"
-            }`}
-          >
-            <span aria-hidden className="text-3xl lg:text-5xl">{puedeParar ? "🎉" : "💡"}</span>
-            <p>
+        </div>
+
+        {/* ¡Basta!: debajo de las casillas, en todas las pantallas (sin anclar). */}
+        <div
+          className={`tarjeta flex animate-subir flex-col items-stretch gap-4 p-4! [animation-delay:.2s] sm:flex-row sm:items-center sm:p-5! ${
+            puedeParar ? "border-acento! bg-acento-suave/40!" : ""
+          }`}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Anillo valor={llenas} total={total} etiqueta={t.tablero.listas(llenas, total)} />
+            <p className="text-sm font-semibold text-tinta-suave sm:text-base">
               {puedeParar ? (
-                <><b className="font-extrabold">¡Listo!</b> Grita ¡Basta! antes que {nombreRival}.</>
+                <>
+                  <b className="font-extrabold text-acento-oscuro">🎉 {t.tablero.listo}</b> {t.tablero.gritaAntes(nombreRival)}
+                </>
               ) : (
-                <>Llena las {total} con la <b className="font-extrabold text-primario">{letra}</b> para poder gritar ¡Basta!</>
+                <>
+                  💡 {t.tablero.llenaPara(total)} <b className="font-extrabold text-primario">{letra}</b> {t.tablero.paraGritar}
+                </>
               )}
             </p>
           </div>
+          <button
+            disabled={!puedeParar || parando}
+            onClick={parar}
+            className={`boton-alto w-full shrink-0 sm:w-auto sm:px-12 ${puedeParar && !parando ? "animate-latir" : ""}`}
+            title={puedeParar ? "" : t.tablero.llenaTitle(total, letra ?? "")}
+          >
+            {t.comun.botonBasta}
+          </button>
         </div>
       </div>
 
@@ -212,35 +222,30 @@ export default function Tablero({
           letra={letra}
           miNombre={miNombre}
           nombreRival={nombreRival}
-          mias={CATEGORIAS.map(({ id }) => empiezaCon(valores[id], letra))}
-          delRival={CATEGORIAS.map(({ id }) => Boolean((rival?.valores?.[id] ?? "").trim()))}
+          categorias={categorias}
+          mias={mias}
+          delRival={delRival}
         />
         {anteriores.length > 0 ? (
           <>
             <div className="space-y-3">
-              <h2 className="etiqueta px-1">Marcador</h2>
+              <h2 className="etiqueta px-1">{t.tablero.marcador}</h2>
               <Historial
                 respuestas={respuestas}
                 letras={partida.letras}
                 hastaRonda={partida.ronda - 1}
                 nombres={{ [miSlot]: miNombre, [rivalSlot]: nombreRival } as Record<Slot, string>}
                 miSlot={miSlot}
+                ids={ids}
               />
             </div>
-            <RondasAnteriores filas={anteriores} />
+            <RondasAnteriores filas={anteriores} categorias={categorias} />
           </>
         ) : (
           <Consejos />
         )}
       </aside>
 
-      {/* Barra fija inferior en móvil y tableta */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-borde bg-white/95 px-4 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
-        <div className="mx-auto flex max-w-xl items-center gap-3">
-          <Anillo valor={llenas} total={total} />
-          <div className="flex-1">{botonParar}</div>
-        </div>
-      </div>
     </section>
   );
 }
@@ -250,15 +255,18 @@ function DueloEnVivo({
   letra,
   miNombre,
   nombreRival,
+  categorias,
   mias,
   delRival,
 }: {
   letra: string | null;
   miNombre: string;
   nombreRival: string;
+  categorias: CategoriaVista[];
   mias: boolean[];
   delRival: boolean[];
 }) {
+  const { t } = useIdioma();
   const fila = (nombre: string, etiqueta: string, marcadas: boolean[], tono: "primario" | "acento") => {
     const n = marcadas.filter(Boolean).length;
     return (
@@ -270,11 +278,11 @@ function DueloEnVivo({
             {n}/{marcadas.length}
           </span>
         </div>
-        <ul className="grid grid-cols-7 gap-1.5">
-          {CATEGORIAS.map((c, i) => (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(2.6rem,1fr))] gap-1.5">
+          {categorias.map((c, i) => (
             <li
               key={c.id}
-              title={`${c.nombre}: ${marcadas[i] ? "lista" : "pendiente"}`}
+              title={`${c.nombre}: ${marcadas[i] ? t.tablero.lista : t.tablero.pendiente}`}
               className={`grid aspect-square place-items-center rounded-xl text-lg transition duration-300 ${
                 marcadas[i]
                   ? tono === "primario"
@@ -295,14 +303,14 @@ function DueloEnVivo({
     <div className="tarjeta hidden animate-subir space-y-5 p-5! [animation-delay:.1s] lg:block">
       <div className="flex items-center justify-between">
         <div>
-          <p className="etiqueta">Con la {letra}</p>
-          <h2 className="titulo text-xl">Duelo en vivo</h2>
+          <p className="etiqueta">{t.tablero.conLa(letra ?? "")}</p>
+          <h2 className="titulo text-xl">{t.tablero.duelo}</h2>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-acento-suave px-2.5 py-1 text-xs font-extrabold text-acento-oscuro">
-          <span className="size-2 animate-pulse rounded-full bg-acento" /> EN VIVO
+          <span className="size-2 animate-pulse rounded-full bg-acento" /> {t.tablero.enVivo}
         </span>
       </div>
-      {fila(miNombre, "Tú", mias, "primario")}
+      {fila(miNombre, t.comun.tu, mias, "primario")}
       <div className="h-0.5 rounded bg-borde" />
       {fila(nombreRival, nombreRival, delRival, "acento")}
     </div>
@@ -310,9 +318,9 @@ function DueloEnVivo({
 }
 
 /** La letra "gira" como una ruleta antes de quedarse fija. */
-function SorteoLetra({ letra }: { letra: string | null }) {
+function SorteoLetra({ letra, letras }: { letra: string | null; letras: string[] }) {
   const sinMovimiento = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [mostrada, setMostrada] = useState<string | null>(sinMovimiento ? letra : LETRAS[0]);
+  const [mostrada, setMostrada] = useState<string | null>(sinMovimiento ? letra : letras[0]);
   const [listo, setListo] = useState(sinMovimiento);
 
   useEffect(() => {
@@ -325,7 +333,7 @@ function SorteoLetra({ letra }: { letra: string | null }) {
         setMostrada(letra);
         setListo(true);
       } else {
-        setMostrada(LETRAS[(n * 7) % LETRAS.length]);
+        setMostrada(letras[(n * 7) % letras.length]);
       }
     }, 60);
     return () => clearInterval(id);
@@ -369,12 +377,12 @@ function Progreso({
   );
 }
 
-/** Progreso circular para la barra inferior del celular. */
-function Anillo({ valor, total }: { valor: number; total: number }) {
+/** Progreso circular junto al botón ¡Basta! */
+function Anillo({ valor, total, etiqueta }: { valor: number; total: number; etiqueta: string }) {
   const r = 22;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative grid size-14 shrink-0 place-items-center" aria-label={`${valor} de ${total} listas`} role="img">
+    <div className="relative grid size-14 shrink-0 place-items-center" aria-label={etiqueta} role="img">
       <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
         <circle cx="28" cy="28" r={r} fill="none" strokeWidth="6" className="stroke-cielo-suave" />
         <circle
@@ -402,18 +410,20 @@ type FilaAnterior = {
   acumulado: number;
 };
 
-function RondasAnteriores({ filas }: { filas: FilaAnterior[] }) {
+function RondasAnteriores({ filas, categorias }: { filas: FilaAnterior[]; categorias: CategoriaVista[] }) {
+  const { t } = useIdioma();
+  const porId = Object.fromEntries(categorias.map((c) => [c.id, c]));
   return (
     <div className="space-y-3">
-      <h2 className="etiqueta px-1">Tus respuestas</h2>
+      <h2 className="etiqueta px-1">{t.tablero.tusRespuestas}</h2>
       <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
         {filas.map((f) => (
           <details key={f.ronda} className="group rounded-3xl border-2 border-borde bg-white shadow-[0_4px_0_var(--color-borde)]">
             <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
               <Ficha letra={f.letra} tamano="sm" tono="cielo" />
               <span className="flex-1">
-                <span className="block font-display text-lg font-semibold">Ronda {f.ronda}</span>
-                <span className="block text-xs font-bold text-tinta-suave">Acumulado {f.acumulado}</span>
+                <span className="block font-display text-lg font-semibold">{t.comun.ronda(f.ronda)}</span>
+                <span className="block text-xs font-bold text-tinta-suave">{t.tablero.acumulado(f.acumulado)}</span>
               </span>
               <Puntos valor={f.total} grande />
               <span aria-hidden className="text-tinta-suave transition group-open:rotate-180">▾</span>
@@ -421,9 +431,9 @@ function RondasAnteriores({ filas }: { filas: FilaAnterior[] }) {
             <dl className="grid gap-2 border-t-2 border-borde px-3 py-3 text-sm">
               {f.detalle.map((d) => (
                 <div key={d.categoria} className="flex min-w-0 items-center gap-2">
-                  <span aria-hidden className="text-base">{CATEGORIA[d.categoria]?.icono}</span>
+                  <span aria-hidden className="text-base">{porId[d.categoria]?.icono}</span>
                   <div className="min-w-0 flex-1">
-                    <dt className="sr-only">{CATEGORIA[d.categoria]?.nombre}</dt>
+                    <dt className="sr-only">{porId[d.categoria]?.nombre}</dt>
                     <dd className={`truncate ${d.valor ? "font-bold" : "text-tinta-suave"}`}>{d.valor || "—"}</dd>
                   </div>
                   <Puntos valor={d.puntos} />
@@ -437,21 +447,16 @@ function RondasAnteriores({ filas }: { filas: FilaAnterior[] }) {
   );
 }
 
-const CONSEJOS = [
-  { icono: "⌨️", texto: "Pulsa Enter para saltar a la siguiente casilla." },
-  { icono: "✨", texto: "Las tildes y mayúsculas no importan: “Mexico” vale igual que “México”." },
-  { icono: "🧠", texto: "Busca respuestas poco comunes: si coinciden con las de tu rival valen la mitad." },
-];
-
 function Consejos() {
+  const { t } = useIdioma();
   return (
     <div className="tarjeta animate-subir space-y-5 [animation-delay:.15s]">
       <div>
-        <p className="etiqueta">Primera ronda</p>
-        <h2 className="titulo text-xl">Consejos rápidos</h2>
+        <p className="etiqueta">{t.tablero.primeraRonda}</p>
+        <h2 className="titulo text-xl">{t.tablero.consejos}</h2>
       </div>
       <ul className="space-y-3">
-        {CONSEJOS.map((c, i) => (
+        {t.tablero.listaConsejos.map((c, i) => (
           <li key={i} className="flex items-start gap-3 text-sm font-semibold text-tinta-suave">
             <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-cielo-suave text-lg">{c.icono}</span>
             <span className="pt-1">{c.texto}</span>
@@ -459,7 +464,7 @@ function Consejos() {
         ))}
       </ul>
       <div className="space-y-2">
-        <p className="etiqueta">Puntaje</p>
+        <p className="etiqueta">{t.reglas.puntaje}</p>
         <TablaPuntaje />
       </div>
     </div>

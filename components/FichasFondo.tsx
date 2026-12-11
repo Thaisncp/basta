@@ -2,11 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { Ficha } from "./Marca";
+import { useIdioma } from "@/lib/idioma";
 
 // Letras que flotan de fondo. Se pueden arrastrar y lanzar (una distracción mientras esperas).
 const FONDO = [
   { letra: "P", tono: "cielo", clase: "top-[6%] left-[2%] hidden md:block", giro: "-12deg", retraso: "0s" },
-  { letra: "B", tono: "blanco", clase: "top-[8%] right-[6%] hidden md:block", giro: "14deg", retraso: "0.6s" },
+  { letra: "B", tono: "blanco", clase: "top-[4%] left-[47%] hidden md:block", giro: "14deg", retraso: "0.6s" },
   { letra: "L", tono: "blanco", clase: "top-[58%] left-[2%] hidden md:block", giro: "10deg", retraso: "1.2s" },
   { letra: "A", tono: "cielo", clase: "bottom-[10%] right-[4%] hidden md:block", giro: "-8deg", retraso: "1.8s" },
   { letra: "H", tono: "cielo", clase: "top-[36%] right-[2%] hidden lg:block", giro: "8deg", retraso: "0.9s" },
@@ -39,6 +40,7 @@ function FichaArrastrable({
   giro,
   retraso,
 }: (typeof FONDO)[number]) {
+  const { t } = useIdioma();
   const ref = useRef<HTMLSpanElement>(null);
   const pos = useRef({ x: 0, y: 0 });
   const vel = useRef({ x: 0, y: 0 });
@@ -179,7 +181,7 @@ function FichaArrastrable({
   return (
     <span
       ref={ref}
-      title="¡Arrástrame!"
+      title={t.comun.arrastrame}
       data-ficha-fondo=""
       onPointerDown={alPresionar}
       onPointerMove={alMover}

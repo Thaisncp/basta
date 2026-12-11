@@ -2,12 +2,14 @@
 
 import { useEffect } from "react";
 import { Ficha } from "./Marca";
+import { useIdioma } from "@/lib/idioma";
 
 /** Notificación flotante del juego (errores de conexión, etc.). Se cierra sola. */
 export function Aviso({ mensaje, onCerrar }: { mensaje: string; onCerrar: () => void }) {
+  const { t } = useIdioma();
   useEffect(() => {
-    const t = setTimeout(onCerrar, 6000);
-    return () => clearTimeout(t);
+    const id = setTimeout(onCerrar, 6000);
+    return () => clearTimeout(id);
   }, [mensaje, onCerrar]);
 
   return (
@@ -20,7 +22,7 @@ export function Aviso({ mensaje, onCerrar }: { mensaje: string; onCerrar: () => 
         <p className="flex-1 text-sm font-bold text-tinta">{mensaje}</p>
         <button
           onClick={onCerrar}
-          aria-label="Cerrar aviso"
+          aria-label={t.comun.cerrar}
           className="grid size-8 shrink-0 place-items-center rounded-full font-black text-tinta-suave transition hover:bg-cielo-suave"
         >
           ✕
@@ -32,9 +34,10 @@ export function Aviso({ mensaje, onCerrar }: { mensaje: string; onCerrar: () => 
 
 /** Anuncio a pantalla completa cuando alguien grita ¡Basta! Se cierra solo o al tocarlo. */
 export function AnuncioBasta({ quien, onCerrar }: { quien: string; onCerrar: () => void }) {
+  const { t } = useIdioma();
   useEffect(() => {
-    const t = setTimeout(onCerrar, 2200);
-    return () => clearTimeout(t);
+    const id = setTimeout(onCerrar, 2200);
+    return () => clearTimeout(id);
   }, [onCerrar]);
 
   return (
@@ -56,8 +59,8 @@ export function AnuncioBasta({ quien, onCerrar }: { quien: string; onCerrar: () 
             />
           ))}
         </div>
-        <p className="titulo mt-8 animate-subir text-3xl text-white [animation-delay:.35s] sm:text-5xl">✋ ¡{quien}!</p>
-        <p className="mt-2 animate-subir font-bold text-white/75 [animation-delay:.45s]">Se acabó la ronda. Hora de revisar…</p>
+        <p className="titulo mt-8 animate-subir text-3xl text-white [animation-delay:.35s] sm:text-5xl">✋ {quien}</p>
+        <p className="mt-2 animate-subir font-bold text-white/75 [animation-delay:.45s]">{t.sala.anuncioSub}</p>
       </div>
     </div>
   );

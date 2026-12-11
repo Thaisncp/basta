@@ -1,4 +1,7 @@
+"use client";
+
 import { historial } from "@/lib/puntaje";
+import { useIdioma } from "@/lib/idioma";
 import type { Respuesta, Slot } from "@/lib/tipos";
 import { Avatar, Ficha } from "./Marca";
 
@@ -9,14 +12,18 @@ export default function Historial({
   hastaRonda,
   nombres,
   miSlot,
+  ids,
 }: {
   respuestas: Respuesta[];
   letras: string[];
   hastaRonda: number;
   nombres: Record<Slot, string>;
   miSlot: Slot;
+  /** Categorías de la partida. */
+  ids: string[];
 }) {
-  const { filas, totales } = historial(respuestas, letras, hastaRonda);
+  const { t } = useIdioma();
+  const { filas, totales } = historial(respuestas, letras, hastaRonda, ids);
   const rivalSlot: Slot = miSlot === 1 ? 2 : 1;
   if (filas.length === 0) return null;
 
@@ -37,9 +44,9 @@ export default function Historial({
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b-2 border-borde bg-cielo-suave px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar nombre={nombres[miSlot]} tono="primario" />
-          <span className="truncate font-display text-lg font-semibold text-primario">Tú</span>
+          <span className="truncate font-display text-lg font-semibold text-primario">{t.comun.tu}</span>
         </div>
-        <span className="etiqueta">Ronda</span>
+        <span className="etiqueta">{t.historial.ronda}</span>
         <div className="flex min-w-0 flex-row-reverse items-center gap-2">
           <Avatar nombre={nombres[rivalSlot]} tono="acento" />
           <span className="truncate font-display text-lg font-semibold text-acento-oscuro">{nombres[rivalSlot]}</span>
@@ -66,7 +73,7 @@ export default function Historial({
       {/* Total */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-tinta px-5 py-3 text-white">
         <span className="font-display text-3xl font-bold tabular-nums">{totales[miSlot]}</span>
-        <span className="text-xs font-extrabold tracking-wider text-white/70 uppercase">Total</span>
+        <span className="text-xs font-extrabold tracking-wider text-white/70 uppercase">{t.historial.total}</span>
         <span className="text-right font-display text-3xl font-bold tabular-nums">{totales[rivalSlot]}</span>
       </div>
     </div>

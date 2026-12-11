@@ -1,4 +1,4 @@
-import { CATEGORIAS, LETRAS, PUNTOS, type CategoriaId } from "./config";
+import { PUNTOS } from "./config";
 import type { Respuesta, Slot } from "./tipos";
 
 /** Minúsculas, sin tildes (pero conservando la ñ) y sin espacios de sobra. */
@@ -19,7 +19,7 @@ export function empiezaCon(texto: string | undefined, letra: string | null): boo
 }
 
 export interface DetalleCategoria {
-  categoria: CategoriaId;
+  categoria: string;
   valor: string;
   automatico: number;
   correccion: number | null;
@@ -37,12 +37,14 @@ export function puntajeAutomatico(
   return PUNTOS.unica;
 }
 
+/** Puntaje de una ronda para las categorías de la partida (`ids`). */
 export function detalleRonda(
   mia: Respuesta | undefined,
   rival: Respuesta | undefined,
   letra: string | null,
+  ids: string[],
 ): { detalle: DetalleCategoria[]; total: number } {
-  const detalle = CATEGORIAS.map(({ id }) => {
+  const detalle = ids.map((id) => {
     const valor = mia?.valores?.[id] ?? "";
     const automatico = puntajeAutomatico(valor, rival?.valores?.[id], letra);
     const c = mia?.correcciones?.[id];
@@ -71,6 +73,7 @@ export function historial(
   respuestas: Respuesta[],
   letras: string[],
   hastaRonda: number,
+  ids: string[],
 ): { filas: FilaHistorial[]; totales: Record<Slot, number> } {
   const filas: FilaHistorial[] = [];
   const totales: Record<Slot, number> = { 1: 0, 2: 0 };
@@ -79,8 +82,8 @@ export function historial(
     const r1 = buscarRespuesta(respuestas, ronda, 1);
     const r2 = buscarRespuesta(respuestas, ronda, 2);
     const puntos = {
-      1: detalleRonda(r1, r2, letra).total,
-      2: detalleRonda(r2, r1, letra).total,
+      1: detalleRonda(r1, r2, letra, ids).total,
+      2: detalleRonda(r2, r1, letra, ids).total,
     };
     totales[1] += puntos[1];
     totales[2] += puntos[2];
@@ -90,8 +93,8 @@ export function historial(
 }
 
 /** Sortea una letra que no haya salido en el ciclo actual. */
-export function sortearLetra(letras: string[], azar: () => number = Math.random): string {
-  const enCiclo = letras.slice(letras.length - (letras.length % LETRAS.length));
-  const disponibles = LETRAS.filter((l) => !enCiclo.includes(l));
+export function sortearLetra(letras: string[], posibles: string[], azar: () => number = Math.random): string {
+  const enCiclo = letras.slice(letras.length - (letras.length % posibles.length));
+  const disponibles = posibles.filter((l) => !enCiclo.includes(l));
   return disponibles[Math.floor(azar() * disponibles.length)];
 }

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { configDe, letrasDe, type ConfigPartida } from "./config";
 import { sortearLetra } from "./puntaje";
 import type { Jugador, Partida, Respuesta, Slot } from "./tipos";
 
@@ -10,11 +11,20 @@ function generarCodigo(largo = 5) {
   return c;
 }
 
-export async function crearPartida(nombre: string): Promise<string> {
+export async function crearPartida(nombre: string, config: ConfigPartida): Promise<string> {
+  let conConfig = true;
   for (let intento = 0; intento < 5; intento++) {
     const codigo = generarCodigo();
-    const { data, error } = await supabase.from("partidas").insert({ codigo }).select().single();
+    const fila: { codigo: string; config?: ConfigPartida } = conConfig ? { codigo, config } : { codigo };
+    const { data, error } = await supabase.from("partidas").insert(fila).select().single();
     if (error?.code === "23505") continue; // código repetido, otro intento
+    if (conConfig && error && /config/.test(error.message)) {
+      // La base aún no tiene la columna `config` (falta correr la migración): se juega con las reglas clásicas.
+      console.warn("Falta la columna partidas.config; ejecuta supabase/schema.sql. Se crea la partida sin opciones.");
+      conConfig = false;
+      intento--;
+      continue;
+    }
     if (error) throw error;
     await unirse(data.id, 1, nombre);
     return codigo;
@@ -55,7 +65,7 @@ export async function cargarSala(codigo: string) {
 
 /** Empieza la partida o pasa a la siguiente ronda (solo si nadie lo hizo ya). */
 export async function nuevaRonda(p: Partida): Promise<Partida | null> {
-  const letra = sortearLetra(p.letras);
+  const letra = sortearLetra(p.letras, letrasDe(configDe(p)));
   const { data, error } = await supabase
     .from("partidas")
     .update({

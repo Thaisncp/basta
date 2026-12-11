@@ -15,9 +15,13 @@ create table if not exists partidas (
   letra          text,                       -- letra de la ronda actual
   letras         text[] not null default '{}', -- letra de cada ronda (posición = ronda - 1)
   parado_por     smallint check (parado_por in (1, 2)), -- quién dijo "¡Párame la mano!"
+  config         jsonb,                      -- opciones de la sala: categorías, rondas, reglas
   creada_en      timestamptz not null default now(),
   actualizada_en timestamptz not null default now()
 );
+
+-- Para bases creadas antes de existir las opciones de partida.
+alter table partidas add column if not exists config jsonb;
 
 -- Los dos jugadores de cada partida (slot 1 = quien crea, slot 2 = quien se une).
 create table if not exists jugadores (
