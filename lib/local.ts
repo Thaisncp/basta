@@ -19,8 +19,8 @@ function escribir(clave: string, valor: string) {
 }
 
 export const leerSlot = (codigo: string): Slot | null => {
-  const v = leer(`basta:slot:${codigo}`);
-  return v === "1" ? 1 : v === "2" ? 2 : null;
+  const v = Number(leer(`basta:slot:${codigo}`));
+  return Number.isInteger(v) && v >= 1 && v <= 8 ? v : null;
 };
 export const guardarSlot = (codigo: string, slot: Slot) => escribir(`basta:slot:${codigo}`, String(slot));
 export const leerNombre = () => leer("basta:nombre") ?? "";

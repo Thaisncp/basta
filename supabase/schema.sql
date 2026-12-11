@@ -14,7 +14,7 @@ create table if not exists partidas (
   ronda          int  not null default 0,
   letra          text,                       -- letra de la ronda actual
   letras         text[] not null default '{}', -- letra de cada ronda (posición = ronda - 1)
-  parado_por     smallint check (parado_por in (1, 2)), -- quién dijo "¡Párame la mano!"
+  parado_por     smallint check (parado_por between 1 and 8), -- quién dijo "¡Párame la mano!"
   config         jsonb,                      -- opciones de la sala: categorías, rondas, reglas
   creada_en      timestamptz not null default now(),
   actualizada_en timestamptz not null default now()
@@ -23,11 +23,11 @@ create table if not exists partidas (
 -- Para bases creadas antes de existir las opciones de partida.
 alter table partidas add column if not exists config jsonb;
 
--- Los dos jugadores de cada partida (slot 1 = quien crea, slot 2 = quien se une).
+-- Jugadores de cada partida, de 2 a 8 (slot 1 = quien crea, los demás en orden de llegada).
 create table if not exists jugadores (
   id         uuid primary key default gen_random_uuid(),
   partida_id uuid not null references partidas (id) on delete cascade,
-  slot       smallint not null check (slot in (1, 2)),
+  slot       smallint not null check (slot between 1 and 8),
   nombre     text not null check (char_length(nombre) between 1 and 30),
   creado_en  timestamptz not null default now(),
   unique (partida_id, slot)
@@ -37,12 +37,20 @@ create table if not exists jugadores (
 create table if not exists respuestas (
   partida_id     uuid not null references partidas (id) on delete cascade,
   ronda          int not null,
-  slot           smallint not null check (slot in (1, 2)),
+  slot           smallint not null check (slot between 1 and 8),
   valores        jsonb not null default '{}',  -- {"nombre": "Ulises", "color": "Uva"...}
   correcciones   jsonb not null default '{}',  -- {"color": 0}  (vacío = automático)
   actualizada_en timestamptz not null default now(),
   primary key (partida_id, ronda, slot)
 );
+
+-- Para bases creadas cuando el juego era solo de 2 jugadores: ahora admite hasta 8.
+alter table partidas   drop constraint if exists partidas_parado_por_check;
+alter table partidas   add  constraint partidas_parado_por_check check (parado_por between 1 and 8);
+alter table jugadores  drop constraint if exists jugadores_slot_check;
+alter table jugadores  add  constraint jugadores_slot_check check (slot between 1 and 8);
+alter table respuestas drop constraint if exists respuestas_slot_check;
+alter table respuestas add  constraint respuestas_slot_check check (slot between 1 and 8);
 
 -- Corrección atómica de una categoría (null = volver a automático).
 create or replace function corregir(
@@ -95,7 +103,7 @@ create policy "actualizar respuestas" on respuestas for update using (true) with
 grant execute on function corregir(uuid, int, int, text, int) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- Tiempo real: avisar a los dos navegadores de cada cambio.
+-- Tiempo real: avisar a todos los navegadores de cada cambio.
 -- ---------------------------------------------------------------------
 alter table respuestas replica identity full;
 

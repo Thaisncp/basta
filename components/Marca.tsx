@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { colorJugador } from "@/lib/config";
 
 type Tono = "primario" | "acento" | "cielo" | "blanco";
 
@@ -52,25 +53,23 @@ export function Logo() {
   );
 }
 
-/** Inicial del nombre en un círculo, para identificar a cada jugador. */
+/** Inicial del nombre en un círculo, con el color del jugador (según su puesto en la sala). */
 export function Avatar({
   nombre,
-  tono = "primario",
-  grande = false,
+  slot = 1,
+  tamano = "md",
 }: {
   nombre: string;
-  tono?: "primario" | "acento";
-  grande?: boolean;
+  slot?: number;
+  tamano?: "sm" | "md" | "lg";
 }) {
-  const color =
-    tono === "primario"
-      ? "bg-primario text-white shadow-[0_3px_0_var(--color-primario-oscuro)]"
-      : "bg-acento text-white shadow-[0_3px_0_var(--color-acento-borde)]";
+  const { fondo, canto } = colorJugador(slot);
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-display font-bold ${color} ${
-        grande ? "size-16 text-3xl sm:size-20 sm:text-4xl" : "size-10 text-lg"
+      style={{ backgroundColor: fondo, boxShadow: `0 3px 0 ${canto}` }}
+      className={`grid shrink-0 place-items-center rounded-full font-display font-bold text-white ${
+        tamano === "lg" ? "size-16 text-3xl sm:size-20 sm:text-4xl" : tamano === "sm" ? "size-8 text-base" : "size-10 text-lg"
       }`}
     >
       {nombre.trim().charAt(0).toUpperCase() || "?"}

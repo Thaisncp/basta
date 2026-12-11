@@ -1,6 +1,7 @@
 import type { ConfigPartida } from "./config";
 
-export type Slot = 1 | 2;
+/** Puesto del jugador en la sala: 1 = quien la creó, luego en orden de llegada (máx. 8). */
+export type Slot = number;
 export type Estado = "esperando" | "jugando" | "revision" | "finalizada";
 
 export interface Partida {

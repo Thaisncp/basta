@@ -1,20 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { configDe, OPCIONES_CORRECCION } from "@/lib/config";
+import { colorJugador, configDe, OPCIONES_CORRECCION, PUNTOS } from "@/lib/config";
 import { useCategorias, useIdioma } from "@/lib/idioma";
-import { buscarRespuesta, detalleRonda, normalizar, type DetalleCategoria } from "@/lib/puntaje";
-import type { Partida, Respuesta, Slot } from "@/lib/tipos";
-import Historial from "./Historial";
+import { ganadores, resultadoRonda, type DetalleCategoria } from "@/lib/puntaje";
+import type { Jugador, Partida, Respuesta, Slot } from "@/lib/tipos";
+import Historial, { conmigoPrimero } from "./Historial";
 import { Avatar, Ficha } from "./Marca";
 import Puntos from "./Puntos";
 
-/** Fin de ronda: respuestas cara a cara, puntaje automático y corrección manual. */
+// Columnas de respuestas según cuántos jugadores hay (4 → 2×2 en lugar de 3 + 1).
+const COLUMNAS: Record<number, string> = {
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  4: "sm:grid-cols-2",
+  5: "sm:grid-cols-2 lg:grid-cols-3",
+  6: "sm:grid-cols-2 lg:grid-cols-3",
+};
+
+/** Fin de ronda: las respuestas de todos, puntaje automático y corrección manual. */
 export default function Revision({
   partida,
   respuestas,
   miSlot,
-  nombres,
+  jugadores,
   onCorregir,
   onContinuar,
   onFinalizar,
@@ -23,7 +32,7 @@ export default function Revision({
   partida: Partida;
   respuestas: Respuesta[];
   miSlot: Slot;
-  nombres: Record<Slot, string>;
+  jugadores: Jugador[];
   onCorregir: (slot: Slot, categoria: string, valor: number | null) => void;
   onContinuar: () => void;
   onFinalizar: () => void;
@@ -36,43 +45,46 @@ export default function Revision({
   const { rondas } = configDe(partida);
   const ultima = rondas !== null && partida.ronda >= rondas;
   const [avanzando, setAvanzando] = useState(false);
-  const rivalSlot: Slot = miSlot === 1 ? 2 : 1;
-  const orden: Slot[] = [miSlot, rivalSlot];
-  const r: Record<Slot, Respuesta | undefined> = {
-    1: buscarRespuesta(respuestas, partida.ronda, 1),
-    2: buscarRespuesta(respuestas, partida.ronda, 2),
-  };
-  const res: Record<Slot, ReturnType<typeof detalleRonda>> = {
-    1: detalleRonda(r[1], r[2], partida.letra, ids),
-    2: detalleRonda(r[2], r[1], partida.letra, ids),
-  };
-  const quien = partida.parado_por === miSlot ? t.sala.gritoTu : t.sala.gritoRival(nombres[rivalSlot]);
-  const nombre = (s: Slot) => (s === miSlot ? t.comun.tu : nombres[s]);
-  const tono = (s: Slot): "primario" | "acento" => (s === miSlot ? "primario" : "acento");
-  const gana: Slot | null = res[1].total === res[2].total ? null : res[1].total > res[2].total ? 1 : 2;
+
+  const orden = conmigoPrimero(jugadores, miSlot);
+  const slots = orden.map((j) => j.slot);
+  const res = resultadoRonda(respuestas, partida.ronda, partida.letra, ids, slots);
+  const totales: Record<Slot, number> = Object.fromEntries(slots.map((s) => [s, res[s].total]));
+  const gana = ganadores(totales, slots);
+  const porPuntos = [...orden].sort((a, b) => totales[b.slot] - totales[a.slot]);
+
+  const nombreDe = (s: Slot) => (s === miSlot ? t.comun.tu : (jugadores.find((j) => j.slot === s)?.nombre ?? t.comun.jugador(s)));
+  const lista = (ss: Slot[]) => ss.map((s) => jugadores.find((j) => j.slot === s)?.nombre ?? "").join(` ${t.comun.y} `);
+  const quien = partida.parado_por === miSlot ? t.sala.gritoTu : t.sala.gritoRival(nombreDe(partida.parado_por ?? 0));
 
   const veredicto =
-    gana === null ? t.revision.empate : gana === miSlot ? t.revision.ganaste : t.revision.fueDe(nombres[rivalSlot]);
+    gana.length === 0
+      ? t.revision.empate
+      : gana.length > 1
+        ? t.revision.empateArriba
+        : gana[0] === miSlot
+          ? t.revision.ganaste
+          : t.revision.fueDe(lista(gana));
 
   const marcadorRonda = (compacto: boolean) => (
-    <div className={compacto ? "grid grid-cols-2 gap-2" : "space-y-2"}>
-      {orden.map((s) => (
-        <div
-          key={s}
-          className={`flex min-w-0 items-center gap-3 rounded-2xl border-2 px-3 py-2 ${
-            tono(s) === "primario" ? "border-primario/20 bg-primario-suave" : "border-acento/25 bg-acento-suave"
+    <ol className={compacto ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "space-y-2"}>
+      {porPuntos.map((j) => (
+        <li
+          key={j.slot}
+          className={`flex min-w-0 items-center gap-2.5 rounded-2xl border-2 px-2.5 py-1.5 ${
+            j.slot === miSlot ? "border-primario/25 bg-primario-suave" : "border-borde bg-white"
           }`}
         >
-          <span className={compacto ? "hidden min-[400px]:block" : ""}><Avatar nombre={nombres[s]} tono={tono(s)} /></span>
+          <Avatar nombre={j.nombre} slot={j.slot} tamano="sm" />
           <span className="min-w-0 flex-1 truncate text-sm font-extrabold text-tinta-suave">
-            {nombre(s)} {gana === s && "👑"}
+            {nombreDe(j.slot)} {gana.includes(j.slot) && "👑"}
           </span>
-          <span className={`font-display text-2xl font-bold tabular-nums sm:text-3xl ${tono(s) === "primario" ? "text-primario" : "text-acento-oscuro"}`}>
-            {res[s].total}
+          <span className="font-display text-xl font-bold tabular-nums sm:text-2xl" style={{ color: colorJugador(j.slot).fondo }}>
+            {totales[j.slot]}
           </span>
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 
   return (
@@ -97,61 +109,49 @@ export default function Revision({
           <div className="mt-4 xl:hidden">{marcadorRonda(true)}</div>
         </div>
 
-        {/* Respuestas cara a cara, una fila por categoría */}
+        {/* Una tarjeta por categoría con la respuesta de cada jugador */}
         <div className="space-y-3">
-          <div className="hidden grid-cols-[150px_1fr_1fr] gap-4 px-4 md:grid lg:grid-cols-[170px_1fr_1fr]">
-            <span className="etiqueta">{t.revision.categoria}</span>
-            {orden.map((s) => (
-              <span key={s} className={`etiqueta flex items-center gap-2 ${tono(s) === "primario" ? "text-primario!" : "text-acento-oscuro!"}`}>
-                <span className={`size-2.5 rounded-full ${tono(s) === "primario" ? "bg-primario" : "bg-acento"}`} />
-                {nombre(s)}
-              </span>
-            ))}
-          </div>
-
-          {categorias.map((c, i) => {
-            const mio = normalizar(res[miSlot].detalle[i].valor);
-            const iguales = mio !== "" && mio === normalizar(res[rivalSlot].detalle[i].valor);
-            return (
-              <div
-                key={c.id}
-                style={{ animationDelay: `${0.04 * i}s` }}
-                className="grid animate-subir gap-2 rounded-3xl border-2 border-borde bg-white p-3 shadow-[0_4px_0_var(--color-borde)] md:grid-cols-[150px_1fr_1fr] md:items-center md:gap-4 md:px-4 lg:grid-cols-[170px_1fr_1fr]"
-              >
-                <div className="flex items-center gap-2.5 px-1 md:flex-col md:items-start md:gap-1 md:px-0">
-                  <span className="flex items-center gap-2.5">
-                    <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-cielo-suave text-lg lg:size-10 lg:text-xl">{c.icono}</span>
-                    <span className="etiqueta wrap-break-word text-tinta!">{c.nombre}</span>
-                  </span>
-                  {iguales && (
-                    <span className="ml-auto rounded-full bg-cielo px-2 py-0.5 text-[11px] font-extrabold text-tinta md:ml-0">{t.revision.repetida}</span>
-                  )}
-                </div>
-                {orden.map((s) => {
-                  const d = res[s].detalle[i];
+          {categorias.map((c, i) => (
+            <div
+              key={c.id}
+              style={{ animationDelay: `${0.04 * i}s` }}
+              className="animate-subir space-y-2.5 rounded-3xl border-2 border-borde bg-white p-3 shadow-[0_4px_0_var(--color-borde)] sm:p-4"
+            >
+              <h3 className="flex items-center gap-2.5 px-1">
+                <span aria-hidden className="grid size-9 place-items-center rounded-xl bg-cielo-suave text-lg">{c.icono}</span>
+                <span className="etiqueta wrap-break-word text-tinta!">{c.nombre}</span>
+              </h3>
+              <ul className={`grid gap-2 ${COLUMNAS[Math.min(slots.length, 6)] ?? "sm:grid-cols-2 lg:grid-cols-3"}`}>
+                {orden.map((j) => {
+                  const d = res[j.slot].detalle[i];
+                  const color = colorJugador(j.slot).fondo;
                   return (
-                    <div
-                      key={s}
+                    <li
+                      key={j.slot}
                       className={`flex min-w-0 items-center gap-2.5 rounded-2xl px-2 py-1.5 ${
-                        d.correccion !== null ? "bg-cielo-suave ring-2 ring-cielo" : tono(s) === "primario" ? "md:bg-primario-suave/60" : "md:bg-acento-suave/60"
+                        d.correccion !== null ? "bg-cielo-suave ring-2 ring-cielo" : "bg-cielo-suave/50"
                       }`}
                     >
-                      <span className="sr-only">{nombre(s)}:</span>
-                      <span aria-hidden className={`h-9 w-1.5 shrink-0 rounded-full ${tono(s) === "primario" ? "bg-primario" : "bg-acento"}`} />
+                      <span aria-hidden className="h-10 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                       <span className="min-w-0 flex-1">
-                        <span aria-hidden className="block truncate text-[11px] font-extrabold text-tinta-suave uppercase md:hidden">{nombre(s)}</span>
+                        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase">
+                          <span className="truncate" style={{ color }}>{nombreDe(j.slot)}</span>
+                          {d.automatico === PUNTOS.repetida && d.correccion === null && (
+                            <span className="shrink-0 rounded-full bg-cielo px-1.5 py-px text-[10px] text-tinta normal-case">{t.revision.repetida}</span>
+                          )}
+                        </span>
                         <span className={`block truncate font-display text-lg leading-tight lg:text-xl ${d.valor.trim() ? "font-medium" : "text-tinta-suave/50"}`}>
                           {d.valor.trim() || "—"}
                         </span>
                       </span>
                       <Puntos valor={d.puntos} />
-                      <Corrector d={d} onCorregir={(v) => onCorregir(s, d.categoria, v)} />
-                    </div>
+                      <Corrector d={d} onCorregir={(v) => onCorregir(j.slot, d.categoria, v)} />
+                    </li>
                   );
                 })}
-              </div>
-            );
-          })}
+              </ul>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -185,7 +185,7 @@ export default function Revision({
 
         <div className="space-y-3">
           <h2 className="etiqueta px-1">{t.revision.marcadorGeneral}</h2>
-          <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} nombres={nombres} miSlot={miSlot} ids={ids} />
+          <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} jugadores={jugadores} miSlot={miSlot} ids={ids} />
         </div>
       </aside>
     </section>

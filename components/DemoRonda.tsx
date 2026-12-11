@@ -97,7 +97,7 @@ export default function DemoRonda() {
                     <Puntos valor={f.puntos} />
                     {f.igual && (
                       <span className="rounded-full bg-cielo px-2 py-0.5 text-[10px] leading-none font-extrabold whitespace-nowrap text-tinta">
-                        {t.reglas.igual}
+                        {t.revision.repetida}
                       </span>
                     )}
                   </span>

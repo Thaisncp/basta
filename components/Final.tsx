@@ -3,42 +3,56 @@
 import Link from "next/link";
 import { configDe } from "@/lib/config";
 import { useIdioma } from "@/lib/idioma";
-import { historial } from "@/lib/puntaje";
-import type { Partida, Respuesta, Slot } from "@/lib/tipos";
-import Historial from "./Historial";
+import { ganadores, historial } from "@/lib/puntaje";
+import type { Jugador, Partida, Respuesta, Slot } from "@/lib/tipos";
+import Historial, { conmigoPrimero } from "./Historial";
 import { Avatar, Confeti } from "./Marca";
+
+const MEDALLAS = ["🥇", "🥈", "🥉"];
 
 export default function Final({
   partida,
   respuestas,
   miSlot,
-  nombres,
+  jugadores,
 }: {
   partida: Partida;
   respuestas: Respuesta[];
   miSlot: Slot;
-  nombres: Record<Slot, string>;
+  jugadores: Jugador[];
 }) {
   const { t } = useIdioma();
   const ids = configDe(partida).categorias.map((c) => c.id);
-  const { totales, filas } = historial(respuestas, partida.letras, partida.ronda, ids);
-  const rivalSlot: Slot = miSlot === 1 ? 2 : 1;
-  const empate = totales[miSlot] === totales[rivalSlot];
-  const gane = totales[miSlot] > totales[rivalSlot];
-  const ganador: Slot | null = empate ? null : gane ? miSlot : rivalSlot;
-  const resultado = empate ? t.final.empate : gane ? t.final.ganaste : t.final.gano(nombres[rivalSlot]);
+  const slots = conmigoPrimero(jugadores, miSlot).map((j) => j.slot);
+  const { totales, filas } = historial(respuestas, partida.letras, partida.ronda, ids, slots);
+  const nombre = (s: Slot) => jugadores.find((j) => j.slot === s)?.nombre ?? t.comun.jugador(s);
+
+  // Clasificación (los empatados comparten puesto).
+  const ranking = [...slots].sort((a, b) => totales[b] - totales[a] || a - b);
+  const puesto = (s: Slot) => 1 + ranking.filter((o) => totales[o] > totales[s]).length;
+  const gana = ganadores(totales, slots);
+  const gane = gana.length === 1 && gana[0] === miSlot;
+  const empate = gana.length === 0 || (gana.length > 1 && gana.includes(miSlot));
+  const resultado = empate
+    ? t.final.empate
+    : gane
+      ? t.final.ganaste
+      : t.final.gano(gana.map(nombre).join(` ${t.comun.y} `));
+  const segundo = ranking.find((s) => s !== miSlot);
   const frase = empate
     ? t.final.fraseEmpate
     : gane
-      ? t.final.fraseGane(nombres[rivalSlot], totales[miSlot] - totales[rivalSlot])
-      : t.final.frasePerdi(totales[rivalSlot] - totales[miSlot]);
+      ? t.final.fraseGane(nombre(segundo ?? miSlot), totales[miSlot] - (segundo ? totales[segundo] : 0))
+      : t.final.frasePerdi(totales[ranking[0]] - totales[miSlot]);
+  const miPuesto = puesto(miSlot);
+  const emoji = empate ? "🤝" : gane ? "🏆" : (["🥈", "🥉"][miPuesto - 2] ?? "🎲");
 
   // Datos curiosos de la partida.
-  const rondasGanadas = (s: Slot) => filas.filter((f) => f.puntos[s] > f.puntos[s === 1 ? 2 : 1]).length;
+  const rondasGanadas = filas.filter((f) => ganadores(f.puntos, slots).includes(miSlot)).length;
   const mejor = filas.reduce((m, f) => (f.puntos[miSlot] > (m?.puntos[miSlot] ?? -1) ? f : m), filas[0]);
   const datos = [
     { icono: "🎯", valor: partida.ronda, texto: t.final.rondasJugadas(partida.ronda) },
-    { icono: "🏅", valor: rondasGanadas(miSlot), texto: t.final.rondasGanadas },
+    { icono: "🏅", valor: rondasGanadas, texto: t.final.rondasGanadas },
     { icono: "🔥", valor: mejor ? mejor.puntos[miSlot] : 0, texto: t.final.mejorRonda(mejor?.letra ?? null) },
   ];
 
@@ -53,33 +67,42 @@ export default function Final({
           <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 size-56 rounded-full bg-cielo/25" />
           <div className="relative">
             <p className="text-xs font-extrabold tracking-widest text-white/75 uppercase">{t.final.terminada}</p>
-            <p className="mt-3 text-6xl sm:text-7xl" aria-hidden>{empate ? "🤝" : gane ? "🏆" : "🥈"}</p>
+            <p className="mt-3 text-6xl sm:text-7xl" aria-hidden>{emoji}</p>
             <p className="titulo mt-3 text-4xl wrap-break-word sm:text-5xl">{resultado}</p>
             <p className="mt-2 font-semibold text-white/85">{frase}</p>
 
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              {([miSlot, rivalSlot] as Slot[]).map((s) => (
-                <div
-                  key={s}
-                  className={`flex flex-col items-center gap-1.5 rounded-3xl px-3 py-4 ${
-                    ganador === s ? "bg-white text-tinta shadow-[0_5px_0_var(--color-cielo)]" : "bg-white/15 text-white"
-                  }`}
-                >
-                  <Avatar nombre={nombres[s]} tono={s === miSlot ? "primario" : "acento"} />
-                  <p className="max-w-full truncate text-sm font-extrabold">
-                    {s === miSlot ? t.comun.tu : nombres[s]} {ganador === s && "👑"}
-                  </p>
-                  <p className="font-display text-4xl font-bold tabular-nums sm:text-5xl">{totales[s]}</p>
-                </div>
-              ))}
-            </div>
+            {/* Clasificación */}
+            <ol className="mt-6 space-y-2 text-left">
+              {ranking.map((s, i) => {
+                const p = puesto(s);
+                const primero = p === 1 && gana.includes(s);
+                return (
+                  <li
+                    key={s}
+                    style={{ animationDelay: `${0.25 + i * 0.07}s` }}
+                    className={`flex animate-subir items-center gap-3 rounded-2xl px-3 py-2 ${
+                      primero ? "bg-white text-tinta shadow-[0_5px_0_var(--color-cielo)]" : "bg-white/15 text-white"
+                    } ${s === miSlot && !primero ? "ring-2 ring-white/60" : ""}`}
+                  >
+                    <span className="w-8 shrink-0 text-center font-display text-xl font-bold">
+                      {MEDALLAS[p - 1] ?? t.final.puesto(p)}
+                    </span>
+                    <Avatar nombre={nombre(s)} slot={s} />
+                    <span className="min-w-0 flex-1 truncate font-extrabold">
+                      {s === miSlot ? t.comun.tu : nombre(s)} {primero && "👑"}
+                    </span>
+                    <span className="font-display text-3xl font-bold tabular-nums">{totales[s]}</span>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </div>
 
       <div className="pointer-events-auto animate-subir space-y-4 [animation-delay:.2s]">
         <h2 className="etiqueta px-1">{t.final.marcador}</h2>
-        <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} nombres={nombres} miSlot={miSlot} ids={ids} />
+        <Historial respuestas={respuestas} letras={partida.letras} hastaRonda={partida.ronda} jugadores={jugadores} miSlot={miSlot} ids={ids} />
 
         {/* Datos */}
         <ul className="grid grid-cols-3 gap-3">

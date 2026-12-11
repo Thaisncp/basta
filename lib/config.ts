@@ -37,6 +37,25 @@ export interface CategoriaVista {
   icono: string;
 }
 
+export const MIN_JUGADORES = 2;
+export const MAX_JUGADORES = 8;
+
+/** Color de cada jugador según su puesto (fondo y canto 3D). */
+const COLORES_JUGADOR = [
+  ["#2973b2", "#1d5689"],
+  ["#48a6a7", "#1f6061"],
+  ["#e0505a", "#b83a43"],
+  ["#e8a33d", "#b87a1f"],
+  ["#8b6fd6", "#6650ad"],
+  ["#d9628f", "#a8466c"],
+  ["#5b8c3a", "#436a29"],
+  ["#102a43", "#000000"],
+] as const;
+export function colorJugador(slot: number) {
+  const [fondo, canto] = COLORES_JUGADOR[(slot - 1 + COLORES_JUGADOR.length) % COLORES_JUGADOR.length];
+  return { fondo, canto };
+}
+
 export const ICONO_PROPIA = "✨";
 export const MIN_CATEGORIAS = 3;
 export const MAX_CATEGORIAS = 12;

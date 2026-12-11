@@ -123,17 +123,16 @@ export default function Sala({ codigo }: { codigo: string }) {
   }, [estado, ronda, guardarBorrador]);
 
   // ---------- Acciones ----------
-  async function entrar(nombre: string, slotPedido?: Slot) {
+  async function entrar(nombre: string) {
     if (!partida) return;
     guardarNombre(nombre);
-    const libre: Slot = slotPedido ?? (jugadores.some((j) => j.slot === 1) ? 2 : 1);
     try {
-      const j = await acciones.unirse(partida.id, libre, nombre);
+      const j = await acciones.unirse(partida.id, nombre, jugadores.map((x) => x.slot));
       setJugadores((js) => [...js.filter((x) => x.slot !== j.slot), j]);
       guardarSlot(codigo, j.slot);
       setMiSlot(j.slot);
     } catch (e) {
-      const ocupado = (e as { code?: string }).code === "23505";
+      const ocupado = ["23505", "llena"].includes((e as { code?: string }).code ?? "");
       setAviso(ocupado ? "lugarOcupado" : "errorEntrar");
       recargar();
     }
@@ -198,12 +197,7 @@ export default function Sala({ codigo }: { codigo: string }) {
     );
 
   const yo = jugadores.find((j) => j.slot === miSlot);
-  const rivalSlot: Slot = miSlot === 2 ? 1 : 2;
-  const rival = jugadores.find((j) => j.slot === rivalSlot);
-  const nombres: Record<Slot, string> = {
-    1: jugadores.find((j) => j.slot === 1)?.nombre ?? t.comun.jugador(1),
-    2: jugadores.find((j) => j.slot === 2)?.nombre ?? t.comun.jugador(2),
-  };
+  const nombreDe = (s: Slot | null) => jugadores.find((j) => j.slot === s)?.nombre ?? t.comun.jugador(s ?? 0);
 
   let contenido: React.ReactNode;
   if (!yo) {
@@ -212,6 +206,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         jugadores={jugadores}
         nombreInicial={leerNombre()}
         enCurso={partida.estado !== "esperando"}
+        cerrada={partida.estado === "finalizada"}
         onEntrar={entrar}
         onSoyYo={soyYo}
       />
@@ -221,6 +216,7 @@ export default function Sala({ codigo }: { codigo: string }) {
       <Espera
         codigo={codigo}
         jugadores={jugadores}
+        miSlot={yo.slot}
         onEmpezar={() => ejecutar(() => acciones.nuevaRonda(partida))}
       />
     );
@@ -231,8 +227,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         partida={partida}
         respuestas={respuestas}
         miSlot={yo.slot}
-        miNombre={yo.nombre}
-        nombreRival={rival?.nombre ?? t.comun.rival}
+        jugadores={jugadores}
         onCambio={(valores) => { borrador.current = { ronda: partida.ronda, valores }; }}
         onGuardar={guardarBorrador}
         onParar={parar}
@@ -244,7 +239,7 @@ export default function Sala({ codigo }: { codigo: string }) {
         partida={partida}
         respuestas={respuestas}
         miSlot={yo.slot}
-        nombres={nombres}
+        jugadores={jugadores}
         onCorregir={corregir}
         onContinuar={() => ejecutar(() => acciones.nuevaRonda(partida))}
         onFinalizar={() => setConfirmarFin(true)}
@@ -252,7 +247,7 @@ export default function Sala({ codigo }: { codigo: string }) {
       />
     );
   } else {
-    contenido = <Final partida={partida} respuestas={respuestas} miSlot={yo.slot} nombres={nombres} />;
+    contenido = <Final partida={partida} respuestas={respuestas} miSlot={yo.slot} jugadores={jugadores} />;
   }
 
   // Sala de espera / entrar: tarjeta + reglas, centradas. El juego usa todo el ancho.
@@ -273,7 +268,7 @@ export default function Sala({ codigo }: { codigo: string }) {
             <span className="rounded-xl bg-cielo-suave px-2.5 py-1 font-display text-base font-semibold tracking-[0.2em] text-primario sm:hidden">
               {codigo}
             </span>
-            {yo && <span title={t.sala.juegasComo(yo.nombre)}><Avatar nombre={yo.nombre} tono={yo.slot === 1 ? "primario" : "acento"} /></span>}
+            {yo && <span title={t.sala.juegasComo(yo.nombre)}><Avatar nombre={yo.nombre} slot={yo.slot} /></span>}
           </div>
         </div>
       </header>
@@ -303,7 +298,7 @@ export default function Sala({ codigo }: { codigo: string }) {
       {aviso && <Aviso mensaje={t.sala[aviso]} onCerrar={cerrarAviso} />}
       {anuncioBasta && (
         <AnuncioBasta
-          quien={partida.parado_por === miSlot ? t.sala.gritoTu : t.sala.gritoRival(nombres[rivalSlot])}
+          quien={partida.parado_por === miSlot ? t.sala.gritoTu : t.sala.gritoRival(nombreDe(partida.parado_por))}
           onCerrar={cerrarAnuncio}
         />
       )}
@@ -319,7 +314,7 @@ export default function Sala({ codigo }: { codigo: string }) {
           ejecutar(() => acciones.finalizarPartida(partida));
         }}
       >
-        {t.sala.terminarTexto(nombres[rivalSlot])}
+        {t.sala.terminarTexto}
       </Dialogo>
     </>
   );

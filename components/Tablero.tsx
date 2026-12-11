@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { configDe, letrasDe, MAX_CARACTERES, type CategoriaVista } from "@/lib/config";
+import { colorJugador, configDe, letrasDe, MAX_CARACTERES, type CategoriaVista } from "@/lib/config";
 import { useCategorias, useIdioma } from "@/lib/idioma";
 import { buscarRespuesta, detalleRonda, empiezaCon, historial, type DetalleCategoria } from "@/lib/puntaje";
-import type { Partida, Respuesta, Slot } from "@/lib/tipos";
+import type { Jugador, Partida, Respuesta, Slot } from "@/lib/tipos";
 import { Avatar, Ficha } from "./Marca";
-import Historial from "./Historial";
+import Historial, { conmigoPrimero } from "./Historial";
 import Puntos from "./Puntos";
 import { TablaPuntaje } from "./Reglas";
 
@@ -15,8 +15,7 @@ export default function Tablero({
   partida,
   respuestas,
   miSlot,
-  miNombre,
-  nombreRival,
+  jugadores,
   onCambio,
   onGuardar,
   onParar,
@@ -24,8 +23,7 @@ export default function Tablero({
   partida: Partida;
   respuestas: Respuesta[];
   miSlot: Slot;
-  miNombre: string;
-  nombreRival: string;
+  jugadores: Jugador[];
   onCambio: (valores: Record<string, string>) => void;
   onGuardar: () => void;
   onParar: () => void;
@@ -34,7 +32,8 @@ export default function Tablero({
   const categorias = useCategorias(partida);
   const ids = categorias.map((c) => c.id);
   const config = configDe(partida);
-  const rivalSlot: Slot = miSlot === 1 ? 2 : 1;
+  const orden = conmigoPrimero(jugadores, miSlot);
+  const slots = orden.map((j) => j.slot);
   const [valores, setValores] = useState<Record<string, string>>(
     () => buscarRespuesta(respuestas, partida.ronda, miSlot)?.valores ?? {},
   );
@@ -61,11 +60,15 @@ export default function Tablero({
   const total = categorias.length;
   const mias = ids.map((id) => empiezaCon(valores[id], letra));
   const llenas = mias.filter(Boolean).length;
-  const rival = buscarRespuesta(respuestas, partida.ronda, rivalSlot);
-  const delRival = ids.map((id) => Boolean((rival?.valores?.[id] ?? "").trim()));
-  const llenasRival = delRival.filter(Boolean).length;
+  // Cómo va cada jugador (solo cuántas casillas lleva, sin mostrar sus respuestas).
+  const carrera = orden.map((j) => {
+    const r = j.slot === miSlot ? valores : (buscarRespuesta(respuestas, partida.ronda, j.slot)?.valores ?? {});
+    const marcadas = ids.map((id) => empiezaCon(r[id], letra));
+    return { ...j, marcadas, llenas: marcadas.filter(Boolean).length };
+  });
+  const apurado = carrera.find((c) => c.slot !== miSlot && c.llenas === total);
   const puedeParar = !config.exigirTodo || llenas === total;
-  const { totales } = historial(respuestas, partida.letras, partida.ronda - 1, ids);
+  const { totales } = historial(respuestas, partida.letras, partida.ronda - 1, ids, slots);
 
   function parar() {
     setParando(true);
@@ -76,7 +79,8 @@ export default function Tablero({
   const anteriores: FilaAnterior[] = [];
   for (let ronda = 1; ronda < partida.ronda; ronda++) {
     const l = partida.letras[ronda - 1] ?? null;
-    const res = detalleRonda(buscarRespuesta(respuestas, ronda, miSlot), buscarRespuesta(respuestas, ronda, rivalSlot), l, ids);
+    const otras = slots.filter((s) => s !== miSlot).map((s) => buscarRespuesta(respuestas, ronda, s));
+    const res = detalleRonda(buscarRespuesta(respuestas, ronda, miSlot), otras, l, ids);
     const previo = anteriores.at(-1)?.acumulado ?? 0;
     anteriores.push({ ronda, letra: l, detalle: res.detalle, total: res.total, acumulado: previo + res.total });
   }
@@ -97,22 +101,26 @@ export default function Tablero({
               <p className="titulo text-2xl sm:text-3xl lg:text-4xl">
                 {t.tablero.todoCon} <span className="text-primario">{letra}</span>!
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
-                <span className="text-primario">{t.comun.tu} {totales[miSlot]}</span>
-                <span className="text-tinta-suave/50">•</span>
-                <span className="text-acento-oscuro">{nombreRival} {totales[rivalSlot]}</span>
-              </div>
+              <ul className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold">
+                {orden.map((j) => (
+                  <li key={j.slot} className="flex items-center gap-1.5" style={{ color: colorJugador(j.slot).fondo }}>
+                    <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: colorJugador(j.slot).fondo }} />
+                    {j.slot === miSlot ? t.comun.tu : j.nombre} {totales[j.slot]}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
 
-          <div className="mt-4 grid gap-2 border-t-2 border-borde pt-4 sm:grid-cols-2 sm:gap-6 lg:hidden">
-            <Progreso etiqueta={t.comun.tu} valor={llenas} total={total} tono="primario" />
-            <Progreso etiqueta={nombreRival} valor={llenasRival} total={total} tono="acento" />
+          <div className="mt-4 grid gap-x-6 gap-y-2 border-t-2 border-borde pt-4 sm:grid-cols-2 lg:hidden">
+            {carrera.map((c) => (
+              <Progreso key={c.slot} etiqueta={c.slot === miSlot ? t.comun.tu : c.nombre} valor={c.llenas} total={total} slot={c.slot} />
+            ))}
           </div>
 
-          {llenasRival === total && (
+          {apurado && (
             <p className="mt-3 animate-aparecer rounded-2xl bg-acento-suave px-3 py-2 text-center text-sm font-extrabold text-acento-oscuro">
-              {t.tablero.yaLleno(nombreRival)}
+              {t.tablero.yaLleno(apurado.nombre)}
             </p>
           )}
         </div>
@@ -196,7 +204,7 @@ export default function Tablero({
             <p className="text-sm font-semibold text-tinta-suave sm:text-base">
               {puedeParar ? (
                 <>
-                  <b className="font-extrabold text-acento-oscuro">🎉 {t.tablero.listo}</b> {t.tablero.gritaAntes(nombreRival)}
+                  <b className="font-extrabold text-acento-oscuro">🎉 {t.tablero.listo}</b> {t.tablero.gritaAntes}
                 </>
               ) : (
                 <>
@@ -218,14 +226,7 @@ export default function Tablero({
 
       {/* Columna lateral: duelo en vivo, marcador y rondas anteriores (o consejos en la primera ronda) */}
       <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
-        <DueloEnVivo
-          letra={letra}
-          miNombre={miNombre}
-          nombreRival={nombreRival}
-          categorias={categorias}
-          mias={mias}
-          delRival={delRival}
-        />
+        <DueloEnVivo letra={letra} miSlot={miSlot} categorias={categorias} carrera={carrera} />
         {anteriores.length > 0 ? (
           <>
             <div className="space-y-3">
@@ -234,7 +235,7 @@ export default function Tablero({
                 respuestas={respuestas}
                 letras={partida.letras}
                 hastaRonda={partida.ronda - 1}
-                nombres={{ [miSlot]: miNombre, [rivalSlot]: nombreRival } as Record<Slot, string>}
+                jugadores={jugadores}
                 miSlot={miSlot}
                 ids={ids}
               />
@@ -250,57 +251,23 @@ export default function Tablero({
   );
 }
 
-/** Qué categorías lleva cada jugador (sin revelar las respuestas del rival). Solo en escritorio. */
+/** Qué categorías lleva cada jugador (sin revelar sus respuestas). Solo en escritorio. */
 function DueloEnVivo({
   letra,
-  miNombre,
-  nombreRival,
+  miSlot,
   categorias,
-  mias,
-  delRival,
+  carrera,
 }: {
   letra: string | null;
-  miNombre: string;
-  nombreRival: string;
+  miSlot: Slot;
   categorias: CategoriaVista[];
-  mias: boolean[];
-  delRival: boolean[];
+  carrera: (Jugador & { marcadas: boolean[]; llenas: number })[];
 }) {
   const { t } = useIdioma();
-  const fila = (nombre: string, etiqueta: string, marcadas: boolean[], tono: "primario" | "acento") => {
-    const n = marcadas.filter(Boolean).length;
-    return (
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-2.5">
-          <Avatar nombre={nombre} tono={tono} />
-          <span className="min-w-0 flex-1 truncate font-display text-lg font-semibold">{etiqueta}</span>
-          <span className={`font-display text-xl font-bold tabular-nums ${tono === "primario" ? "text-primario" : "text-acento-oscuro"}`}>
-            {n}/{marcadas.length}
-          </span>
-        </div>
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(2.6rem,1fr))] gap-1.5">
-          {categorias.map((c, i) => (
-            <li
-              key={c.id}
-              title={`${c.nombre}: ${marcadas[i] ? t.tablero.lista : t.tablero.pendiente}`}
-              className={`grid aspect-square place-items-center rounded-xl text-lg transition duration-300 ${
-                marcadas[i]
-                  ? tono === "primario"
-                    ? "scale-100 bg-primario shadow-[0_3px_0_var(--color-primario-oscuro)]"
-                    : "scale-100 bg-acento shadow-[0_3px_0_var(--color-acento-borde)]"
-                  : "scale-90 bg-cielo-suave opacity-60 grayscale"
-              }`}
-            >
-              <span aria-hidden>{c.icono}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    );
-  };
+  const muchos = carrera.length > 3;
 
   return (
-    <div className="tarjeta hidden animate-subir space-y-5 p-5! [animation-delay:.1s] lg:block">
+    <div className="tarjeta hidden animate-subir space-y-4 p-5! [animation-delay:.1s] lg:block">
       <div className="flex items-center justify-between">
         <div>
           <p className="etiqueta">{t.tablero.conLa(letra ?? "")}</p>
@@ -310,9 +277,52 @@ function DueloEnVivo({
           <span className="size-2 animate-pulse rounded-full bg-acento" /> {t.tablero.enVivo}
         </span>
       </div>
-      {fila(miNombre, t.comun.tu, mias, "primario")}
-      <div className="h-0.5 rounded bg-borde" />
-      {fila(nombreRival, nombreRival, delRival, "acento")}
+      <ul className={muchos ? "space-y-3" : "divide-y-2 divide-borde [&>li]:py-3 [&>li:first-child]:pt-0 [&>li:last-child]:pb-0"}>
+        {carrera.map((c) => {
+          const { fondo, canto } = colorJugador(c.slot);
+          return (
+            <li key={c.slot} className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <Avatar nombre={c.nombre} slot={c.slot} tamano={muchos ? "sm" : "md"} />
+                <span className="min-w-0 flex-1 truncate font-display text-lg font-semibold">
+                  {c.slot === miSlot ? t.comun.tu : c.nombre}
+                </span>
+                <span className="font-display text-xl font-bold tabular-nums" style={{ color: fondo }}>
+                  {c.llenas}/{c.marcadas.length}
+                </span>
+              </div>
+              {muchos ? (
+                // Con muchos jugadores: barra segmentada, más compacta.
+                <div className="flex gap-1">
+                  {c.marcadas.map((m, i) => (
+                    <span
+                      key={i}
+                      title={`${categorias[i]?.nombre}: ${m ? t.tablero.lista : t.tablero.pendiente}`}
+                      className="h-2.5 flex-1 rounded-full bg-cielo-suave transition-colors duration-300"
+                      style={m ? { backgroundColor: fondo } : undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(2.6rem,1fr))] gap-1.5">
+                  {categorias.map((cat, i) => (
+                    <li
+                      key={cat.id}
+                      title={`${cat.nombre}: ${c.marcadas[i] ? t.tablero.lista : t.tablero.pendiente}`}
+                      style={c.marcadas[i] ? { backgroundColor: fondo, boxShadow: `0 3px 0 ${canto}` } : undefined}
+                      className={`grid aspect-square place-items-center rounded-xl text-lg transition duration-300 ${
+                        c.marcadas[i] ? "scale-100" : "scale-90 bg-cielo-suave opacity-60 grayscale"
+                      }`}
+                    >
+                      <span aria-hidden>{cat.icono}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -356,20 +366,20 @@ function Progreso({
   etiqueta,
   valor,
   total,
-  tono,
+  slot,
 }: {
   etiqueta: string;
   valor: number;
   total: number;
-  tono: "primario" | "acento";
+  slot: Slot;
 }) {
   return (
     <div className="flex items-center gap-3 text-sm font-bold">
       <span className="w-20 truncate text-tinta-suave">{etiqueta}</span>
       <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-cielo-suave ring-2 ring-borde">
         <span
-          className={`block h-full rounded-full transition-[width] duration-500 ease-out ${tono === "primario" ? "bg-primario" : "bg-acento"}`}
-          style={{ width: `${(valor / total) * 100}%` }}
+          className="block h-full rounded-full transition-[width] duration-500 ease-out"
+          style={{ width: `${(valor / total) * 100}%`, backgroundColor: colorJugador(slot).fondo }}
         />
       </span>
       <span className="w-9 text-right font-display text-base tabular-nums">{valor}/{total}</span>

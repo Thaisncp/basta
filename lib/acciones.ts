@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { configDe, letrasDe, type ConfigPartida } from "./config";
+import { configDe, letrasDe, MAX_JUGADORES, type ConfigPartida } from "./config";
 import { sortearLetra } from "./puntaje";
 import type { Jugador, Partida, Respuesta, Slot } from "./tipos";
 
@@ -26,20 +26,28 @@ export async function crearPartida(nombre: string, config: ConfigPartida): Promi
       continue;
     }
     if (error) throw error;
-    await unirse(data.id, 1, nombre);
+    await unirse(data.id, nombre, [], 1);
     return codigo;
   }
   throw new Error("No se pudo generar un código de sala");
 }
 
-export async function unirse(partidaId: string, slot: Slot, nombre: string): Promise<Jugador> {
-  const { data, error } = await supabase
-    .from("jugadores")
-    .insert({ partida_id: partidaId, slot, nombre: nombre.trim().slice(0, 30) })
-    .select()
-    .single();
-  if (error) throw error;
-  return data as Jugador;
+/** Entra en el primer puesto libre (o en `pedido`). Si otro lo toma a la vez, prueba con el siguiente. */
+export async function unirse(partidaId: string, nombre: string, ocupados: Slot[], pedido?: Slot): Promise<Jugador> {
+  const candidatos = pedido
+    ? [pedido]
+    : Array.from({ length: MAX_JUGADORES }, (_, i) => i + 1).filter((s) => !ocupados.includes(s));
+  for (const slot of candidatos) {
+    const { data, error } = await supabase
+      .from("jugadores")
+      .insert({ partida_id: partidaId, slot, nombre: nombre.trim().slice(0, 30) })
+      .select()
+      .single();
+    if (error?.code === "23505" && !pedido) continue; // alguien entró justo en ese puesto
+    if (error) throw error;
+    return data as Jugador;
+  }
+  throw Object.assign(new Error("Sala llena"), { code: "llena" });
 }
 
 export async function cargarSala(codigo: string) {
@@ -85,7 +93,7 @@ export async function nuevaRonda(p: Partida): Promise<Partida | null> {
   return data as Partida | null;
 }
 
-/** "¡Párame la mano!": cierra la ronda para los dos. */
+/** "¡Párame la mano!": cierra la ronda para todos. */
 export async function pararMano(p: Partida, slot: Slot): Promise<Partida | null> {
   const { data, error } = await supabase
     .from("partidas")
