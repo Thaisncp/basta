@@ -29,6 +29,7 @@ const es = {
     codigoSala: "Código de sala",
     unirme: "Entrar a la sala",
     comoSeJuega: "¿Cómo se juega?",
+    ejemplo: "Ronda de ejemplo",
     pasos: [
       { icono: "🔗", texto: "Crea una sala y comparte el enlace" },
       { icono: "🎲", texto: "Sale una letra al azar" },
@@ -212,6 +213,7 @@ const en: Textos = {
     codigoSala: "Room code",
     unirme: "Join room",
     comoSeJuega: "How to play",
+    ejemplo: "Sample round",
     pasos: [
       { icono: "🔗", texto: "Create a room and share the link" },
       { icono: "🎲", texto: "A random letter is drawn" },

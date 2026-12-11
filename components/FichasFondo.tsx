@@ -6,13 +6,13 @@ import { useIdioma } from "@/lib/idioma";
 
 // Letras que flotan de fondo. Se pueden arrastrar y lanzar (una distracción mientras esperas).
 const FONDO = [
-  { letra: "P", tono: "cielo", clase: "top-[6%] left-[2%] hidden md:block", giro: "-12deg", retraso: "0s" },
-  { letra: "B", tono: "blanco", clase: "top-[4%] left-[47%] hidden md:block", giro: "14deg", retraso: "0.6s" },
-  { letra: "L", tono: "blanco", clase: "top-[58%] left-[2%] hidden md:block", giro: "10deg", retraso: "1.2s" },
-  { letra: "A", tono: "cielo", clase: "bottom-[10%] right-[4%] hidden md:block", giro: "-8deg", retraso: "1.8s" },
-  { letra: "H", tono: "cielo", clase: "top-[36%] right-[2%] hidden lg:block", giro: "8deg", retraso: "0.9s" },
-  { letra: "M", tono: "blanco", clase: "bottom-[2%] left-[44%] hidden lg:block", giro: "6deg", retraso: "2.4s" },
-  { letra: "C", tono: "blanco", clase: "bottom-[3%] left-[5%] hidden lg:block", giro: "-6deg", retraso: "1.5s" },
+  { letra: "P", tono: "cielo", clase: "top-[6%] left-[2%] hidden xl:block", giro: "-12deg", retraso: "0s" },
+  { letra: "B", tono: "blanco", clase: "top-[4%] left-[47%] hidden xl:block", giro: "14deg", retraso: "0.6s" },
+  { letra: "L", tono: "blanco", clase: "top-[58%] left-[2%] hidden xl:block", giro: "10deg", retraso: "1.2s" },
+  { letra: "A", tono: "cielo", clase: "bottom-[3%] right-[7%] hidden xl:block", giro: "-8deg", retraso: "1.8s" },
+  { letra: "H", tono: "cielo", clase: "top-[36%] right-[2%] hidden xl:block", giro: "8deg", retraso: "0.9s" },
+  { letra: "M", tono: "blanco", clase: "bottom-[2%] left-[52%] hidden xl:block", giro: "6deg", retraso: "2.4s" },
+  { letra: "C", tono: "blanco", clase: "bottom-[3%] left-[5%] hidden xl:block", giro: "-6deg", retraso: "1.5s" },
 ] as const;
 
 /**

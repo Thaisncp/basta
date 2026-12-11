@@ -10,6 +10,7 @@ import { useIdioma } from "@/lib/idioma";
 import { FichasFondo } from "@/components/FichasFondo";
 import TituloBasta from "@/components/TituloBasta";
 import SelectorIdioma from "@/components/SelectorIdioma";
+import DemoRonda from "@/components/DemoRonda";
 import { VentanaPersonalizar } from "@/components/Personalizar";
 
 type Pestana = "crear" | "unirme";
@@ -61,14 +62,19 @@ export default function Inicio() {
 
   return (
     <div className="relative isolate flex flex-1 flex-col overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-20 hidden overflow-hidden lg:block">
+        <div className="absolute top-[18%] left-[12%] size-[34rem] rounded-full bg-cielo/25 blur-3xl" />
+        <div className="absolute top-[10%] right-[10%] size-[30rem] rounded-full bg-primario/10 blur-3xl" />
+        <div className="absolute bottom-[-10%] left-[40%] size-[26rem] rounded-full bg-acento/15 blur-3xl" />
+      </div>
       <FichasFondo />
       <div className="absolute top-6 right-8 z-10 hidden lg:block">
         <SelectorIdioma />
       </div>
 
-      <main className="pointer-events-none mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 content-start [&>*]:pointer-events-auto lg:grid-cols-[1.1fr_1fr] lg:content-center lg:items-center lg:gap-x-16 lg:gap-y-8 lg:px-6 lg:py-14">
+      <main className="pointer-events-none mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 2xl:max-w-7xl content-start [&>*]:pointer-events-auto lg:grid-cols-[1.1fr_1fr] lg:content-center lg:items-center lg:gap-x-16 lg:gap-y-10 2xl:gap-x-24 lg:px-6 lg:pt-24 lg:pb-28">
         {/* Presentación: en el celular es una cabecera azul; en la compu, la columna izquierda. */}
-        <section className="relative overflow-hidden rounded-b-[2.5rem] bg-linear-to-br from-primario via-primario to-acento px-5 pt-5 pb-20 text-center text-white sm:px-8 sm:pb-24 lg:self-end lg:overflow-visible lg:rounded-none lg:bg-none lg:p-0 lg:text-left lg:text-tinta">
+        <section className="relative overflow-hidden rounded-b-[2.5rem] bg-linear-to-br from-primario via-primario to-acento px-5 pt-5 pb-20 text-center text-white sm:px-8 sm:pb-24 lg:overflow-visible lg:rounded-none lg:bg-none lg:p-0 lg:text-left lg:text-tinta">
           {/* Puntos decorativos del fondo azul */}
           <div
             aria-hidden
@@ -88,7 +94,7 @@ export default function Inicio() {
             className="hidden justify-start lg:flex"
           />
 
-          <p className="titulo relative mt-7 animate-subir text-[1.75rem] leading-tight [animation-delay:.35s] sm:text-4xl lg:mt-8 lg:text-5xl">
+          <p className="titulo relative mt-7 animate-subir text-[1.75rem] leading-tight [animation-delay:.35s] sm:text-4xl lg:mt-8 lg:text-5xl 2xl:text-6xl">
             {t.inicio.lema1}
             <br className="hidden sm:block" /> <span className="text-cielo lg:text-acento">{t.inicio.lema2}</span>
           </p>
@@ -98,7 +104,7 @@ export default function Inicio() {
         </section>
 
         {/* Tarjeta para crear o entrar: en el celular se monta sobre la cabecera. */}
-        <section className="relative z-10 mx-auto -mt-14 w-full max-w-md animate-subir px-4 [animation-delay:.3s] sm:-mt-16 sm:max-w-lg lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-w-none lg:px-0">
+        <section className="relative z-10 mx-auto -mt-14 w-full max-w-md animate-subir px-4 [animation-delay:.3s] sm:-mt-16 sm:max-w-lg lg:col-start-2 lg:row-start-1 lg:mt-0 lg:max-w-none lg:px-0">
           {!supabaseConfigurado && (
             <p className="mb-4 rounded-2xl border-2 border-alto/30 bg-white px-4 py-3 text-sm font-semibold text-alto">
               {t.inicio.faltaSupabase} (<code>NEXT_PUBLIC_SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_KEY</code>).
@@ -200,9 +206,13 @@ export default function Inicio() {
         </section>
 
         {/* Cómo se juega */}
-        <section className="mx-auto w-full max-w-md animate-subir px-4 pt-6 pb-8 [animation-delay:.55s] sm:max-w-lg lg:col-start-1 lg:row-start-2 lg:max-w-xl lg:self-start lg:px-0 lg:pt-0 lg:pb-0">
-          <h2 className="etiqueta mb-3 text-center lg:text-left">{t.inicio.comoSeJuega}</h2>
-          <ol className="grid grid-cols-3 gap-2 sm:gap-3">
+        <section className="mx-auto w-full max-w-md animate-subir px-4 pt-6 pb-8 [animation-delay:.55s] sm:max-w-lg lg:col-span-2 lg:row-start-2 lg:max-w-none lg:px-0 lg:pt-0 lg:pb-0">
+          {/* En la compu: una ronda de ejemplo animada. En el celular: los pasos, compactos. */}
+          <div className="hidden lg:block">
+            <DemoRonda />
+          </div>
+          <h2 className="etiqueta mb-3 text-center lg:hidden">{t.inicio.comoSeJuega}</h2>
+          <ol className="grid grid-cols-3 gap-2 sm:gap-3 lg:hidden">
             {t.inicio.pasos.map((p, i) => (
               <li
                 key={i}
